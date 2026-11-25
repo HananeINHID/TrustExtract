@@ -12,15 +12,43 @@
     "document_type": { "type": "string", "minLength": 1 },
     "extracted_fields": {
       "type": "object",
-      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+      "additionalProperties": { "$ref": "#/$defs/json_value" }
     },
     "warnings": {
       "type": "array",
       "items": { "type": "string" }
     },
     "inference_source": {
-      "type": "string",
-      "enum": ["academic_gemini_api", "firebase_ai_on_device", "firebase_ai_in_cloud", "unavailable"]
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "academic_gemini_api",
+            "firebase_ai_on_device",
+            "firebase_ai_in_cloud",
+            "unavailable"
+          ]
+        },
+        { "type": "null" }
+      ]
+    }
+  },
+  "$defs": {
+    "json_value": {
+      "anyOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/json_value" }
+        },
+        {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/json_value" }
+        }
+      ]
     }
   }
 }
