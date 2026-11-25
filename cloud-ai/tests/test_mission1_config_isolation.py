@@ -55,7 +55,7 @@ def test_models_requires_configuration(unconfigured_client) -> None:
 def test_extract_without_gemini_returns_explicit_error(unconfigured_client) -> None:
     """POST /api/v1/extract returns 503 with an explicit message when unconfigured."""
     response = unconfigured_client.post(
-        "/api/v1/extract",
+        "/api/v1/extract/legacy",
         json={
             "document_id": "doc_001",
             "document_type": "employment_contract",
@@ -90,7 +90,7 @@ def test_root_still_works(unconfigured_client) -> None:
 def test_extract_rejects_unapproved_even_when_unconfigured(unconfigured_client) -> None:
     """Privacy gate (403) fires before the Gemini configuration gate (503)."""
     response = unconfigured_client.post(
-        "/api/v1/extract",
+        "/api/v1/extract/legacy",
         json={
             "document_id": "doc_x",
             "document_type": "employment_contract",
