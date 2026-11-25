@@ -1,14 +1,19 @@
-"""FastAPI extraction route — Phase 2 implementation.
+"""FastAPI extraction route — Phase 2.1 (error handling added).
 
 Calls the extraction pipeline and the validation layer.
 Requires privacy_review.status == "approved" before any Gemini call.
+
+Error mapping
+-------------
+All TrustExtractError subclasses are handled by the global exception handler
+in app.main.  Unexpected errors propagate as 500.
 """
 
 from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.config import Settings, get_settings
 from app.pipelines.extraction import (
@@ -54,6 +59,8 @@ def extract(
         raise GeminiNotConfiguredError()
 
     # 3. Run extraction pipeline
+    # TrustExtractError subclasses (auth, quota, timeout, empty, JSON, schema)
+    # bubble up to the global handler in app.main.
     try:
         pipeline_result = run_extraction(
             document_id=payload.document_id,
@@ -62,7 +69,6 @@ def extract(
             gemini_service=gemini,
         )
     except UnsupportedDocumentTypeError as exc:
-        from fastapi import HTTPException
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     # 4. Validate pseudonym integrity
