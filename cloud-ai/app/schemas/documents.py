@@ -16,9 +16,10 @@ placeholders.
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # ---------------------------------------------------------------------------
@@ -306,7 +307,39 @@ class CVExtraction(BaseModel):
         default=None,
         description="Field of study or specialization of the highest degree.",
     )
-    graduation_year: int | None = Field(
+    graduation_year: int | str | None = Field(
         default=None,
-        description="Graduation year for the highest degree as a plain integer.",
+        description=(
+            "Graduation year for the highest degree. "
+            "Return a '[DATE_N]' placeholder if the year is masked, "
+            "a plain 4-digit integer (e.g. 2019) if visibly stated, "
+            "or null if absent or ambiguous."
+        ),
     )
+
+    @field_validator("graduation_year", mode="before")
+    @classmethod
+    def _validate_graduation_year(cls, value: object) -> int | str | None:
+        """Accept only null, a plausible 4-digit year int, or a bracketed [DATE_N] placeholder."""
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            raise ValueError("graduation_year must be a 4-digit year integer or a '[DATE_N]' placeholder.")
+        if isinstance(value, int):
+            if 1900 <= value <= 2100:
+                return value
+            raise ValueError("graduation_year integer must be a valid 4-digit year between 1900 and 2100.")
+        if isinstance(value, str):
+            stripped = value.strip()
+            date_match = re.fullmatch(r"\[DATE_(\d+)\]", stripped)
+            if date_match and int(date_match.group(1)) >= 1:
+                return stripped
+            if re.fullmatch(r"\d{4}", stripped):
+                year = int(stripped)
+                if 1900 <= year <= 2100:
+                    return year
+            raise ValueError(
+                "graduation_year must be a valid 4-digit year (1900-2100), "
+                "a valid '[DATE_N]' placeholder, or null."
+            )
+        raise ValueError("graduation_year must be a 4-digit year integer, a '[DATE_N]' placeholder, or null.")
