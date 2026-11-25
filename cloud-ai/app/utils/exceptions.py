@@ -1,7 +1,7 @@
-"""Expanded exception hierarchy for TrustExtract Cloud AI — Phase 2.1.
+"""Expanded exception hierarchy for TrustExtract Cloud AI — Phase 2.2.
 
 All errors are safe to serialize: they never expose API keys, internal paths,
-or model internals.
+raw SDK HTTP requests, or document contents.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ class TrustExtractError(Exception):
 
 
 # ---------------------------------------------------------------------------
-# Configuration / authentication
+# Configuration / authentication / availability
 # ---------------------------------------------------------------------------
 
 
@@ -37,6 +37,21 @@ class GeminiAuthenticationError(TrustExtractError):
         super().__init__(
             "Gemini authentication failed. The configured API key may be invalid or expired. "
             "Check GEMINI_API_KEY in cloud-ai/.env (key not logged for security).",
+            status_code=503,
+        )
+
+
+class GeminiServiceUnavailableError(TrustExtractError):
+    """Raised when the Gemini API is temporarily unavailable (HTTP 503 UNAVAILABLE)."""
+
+    def __init__(self, attempts: int | None = None) -> None:
+        detail = (
+            f" after {attempts} attempt(s)" if attempts and attempts > 1 else ""
+        )
+        super().__init__(
+            f"Gemini service is temporarily unavailable (503 UNAVAILABLE){detail}. "
+            "This is a transient availability error, not an extraction quality failure. "
+            "Please retry later.",
             status_code=503,
         )
 
