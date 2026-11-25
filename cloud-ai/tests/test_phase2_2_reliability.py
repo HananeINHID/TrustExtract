@@ -378,7 +378,7 @@ class TestStructuredErrorClassificationAndSdkIsolation:
         try:
             client = TestClient(app, raise_server_exceptions=False)
             resp = client.post(
-                "/api/v1/extract",
+                "/api/v1/extract/legacy",
                 json={
                     "document_id": "doc_503",
                     "document_type": "employment_contract",
