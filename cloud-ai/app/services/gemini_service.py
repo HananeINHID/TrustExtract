@@ -1,28 +1,31 @@
-"""Reusable Gemini service for structured information extraction.
+"""Reusable Gemini service for structured information extraction — Phase 2.1.
 
-Uses ``client.models.generate_content`` with Pydantic Structured Output so that
-the JSON response is automatically validated against the expected schema before
-being returned to the caller.
-
-Prompts are loaded from ``app/prompts/`` at import time and injected at call
-time — they are never embedded in Python source code.
-
-Security constraints
---------------------
-- The API key is never logged or printed.
-- Document text is treated as untrusted data (the prompt template wraps it
-  inside a ``<document>`` XML tag with an explicit instruction).
+Changes from Phase 2
+---------------------
+- Full error handling: authentication, quota, timeout, empty response, invalid
+  JSON, Pydantic schema validation failure.
+- All error messages are safe (no API key, no model internals).
+- Uses the expanded exception hierarchy from ``app.utils.exceptions``.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from app.config import Settings
-from app.utils.exceptions import GeminiNotConfiguredError
+from app.utils.exceptions import (
+    GeminiAuthenticationError,
+    GeminiEmptyResponseError,
+    GeminiInvalidJSONError,
+    GeminiNotConfiguredError,
+    GeminiQuotaExceededError,
+    GeminiSchemaValidationError,
+    GeminiTimeoutError,
+)
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
@@ -81,6 +84,7 @@ class GeminiService:
     - Structured extraction via ``generate_content`` with a Pydantic response schema.
     - Prompt template loading from the file system.
     - Inference time measurement.
+    - Comprehensive error mapping (auth, quota, timeout, empty, JSON, schema).
     """
 
     def __init__(self, settings: Settings) -> None:
@@ -103,7 +107,10 @@ class GeminiService:
             from google import genai
 
             self._client = genai.Client(api_key=self._settings.gemini_api_key)
-            logger.info("Gemini client initialized. Model: %s (key redacted).", self._settings.gemini_model)
+            logger.info(
+                "Gemini client initialized. Model: %s (key redacted).",
+                self._settings.gemini_model,
+            )
         return self._client
 
     # ------------------------------------------------------------------
@@ -149,8 +156,23 @@ class GeminiService:
         Returns
         -------
         GeminiExtractionResult
-            Contains the validated Pydantic instance, inference time in ms,
-            and the raw JSON string from Gemini.
+
+        Raises
+        ------
+        GeminiNotConfiguredError
+            API key or model not set.
+        GeminiAuthenticationError
+            API key rejected (HTTP 401/403).
+        GeminiQuotaExceededError
+            Quota or rate limit hit (HTTP 429).
+        GeminiTimeoutError
+            Request timed out.
+        GeminiEmptyResponseError
+            Gemini returned an empty text field.
+        GeminiInvalidJSONError
+            Response text is not valid JSON.
+        GeminiSchemaValidationError
+            JSON is valid but does not match the Pydantic schema.
         """
         from google.genai import types
 
@@ -165,19 +187,34 @@ class GeminiService:
         )
 
         t0 = time.perf_counter()
-        response = client.models.generate_content(
-            model=self._settings.gemini_model,
-            contents=prompt,
-            config=config,
-        )
+        try:
+            response = client.models.generate_content(
+                model=self._settings.gemini_model,
+                contents=prompt,
+                config=config,
+            )
+        except Exception as exc:
+            inference_time_ms = (time.perf_counter() - t0) * 1000
+            self._handle_genai_exception(exc, inference_time_ms)
+
         inference_time_ms = (time.perf_counter() - t0) * 1000
 
-        raw_json: str = response.text or ""
-        if not raw_json:
-            raise ValueError("Gemini returned an empty response.")
+        # --- Empty response guard ---
+        raw_json: str = getattr(response, "text", None) or ""
+        if not raw_json.strip():
+            raise GeminiEmptyResponseError()
 
-        # Validate the JSON against the Pydantic schema.
-        validated = response_schema.model_validate_json(raw_json)
+        # --- JSON validity guard ---
+        try:
+            json.loads(raw_json)
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise GeminiInvalidJSONError(str(exc)) from exc
+
+        # --- Pydantic schema validation ---
+        try:
+            validated = response_schema.model_validate_json(raw_json)
+        except Exception as exc:
+            raise GeminiSchemaValidationError(response_schema.__name__, str(exc)) from exc
 
         logger.info(
             "Extraction completed: schema=%s inference_time=%.0fms response_len=%d",
@@ -191,3 +228,43 @@ class GeminiService:
             inference_time_ms=inference_time_ms,
             raw_json=raw_json,
         )
+
+    # ------------------------------------------------------------------
+    # Error mapping (private)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _handle_genai_exception(exc: Exception, inference_time_ms: float) -> None:
+        """Map google-genai exceptions to TrustExtract domain errors.
+
+        Never logs or re-raises the original exception message if it may
+        contain the API key.
+        """
+        exc_str = str(exc).lower()
+        exc_type = type(exc).__name__
+
+        logger.error(
+            "Gemini API call failed after %.0fms: %s (details redacted for security).",
+            inference_time_ms,
+            exc_type,
+        )
+
+        # Authentication failure
+        if any(code in exc_str for code in ("401", "403", "unauthenticated", "permission")):
+            raise GeminiAuthenticationError() from exc
+
+        # Quota / rate limit
+        if any(code in exc_str for code in ("429", "quota", "rate limit", "resource exhausted")):
+            raise GeminiQuotaExceededError() from exc
+
+        # Timeout
+        if any(keyword in exc_str for keyword in ("timeout", "deadline", "timed out")):
+            raise GeminiTimeoutError() from exc
+
+        # Fallback — re-raise as a generic 502 with no detail
+        from app.utils.exceptions import TrustExtractError
+
+        raise TrustExtractError(
+            f"Gemini API call failed: {exc_type}. Check logs for details.",
+            status_code=502,
+        ) from exc
