@@ -1,4 +1,4 @@
-import type { ExtractionRequest } from "../types/contracts";
+import type { V1ExtractionRequest as ExtractionRequest } from "../types/contracts";
 import { generateInCloud } from "./cloudInference";
 import { generateOnDevice } from "./localInference";
 import { recordInferenceSource } from "./inferenceAudit";
