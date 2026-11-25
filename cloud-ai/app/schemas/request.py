@@ -109,8 +109,8 @@ class V1ExtractionRequest(BaseModel):
         for pattern in pii_patterns:
             if re.search(pattern, self.document_id):
                 raise ValueError(
-                    f"document_id '{self.document_id[:40]}…' appears to contain "
-                    "personal data.  Use an opaque identifier instead."
+                    "document_id appears to contain personal data. "
+                    "Use an opaque identifier instead."
                 )
         return self
 
