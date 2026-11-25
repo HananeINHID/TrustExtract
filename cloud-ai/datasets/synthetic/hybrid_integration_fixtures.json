@@ -1,0 +1,121 @@
+{
+  "_meta": {
+    "purpose": "Synthetic end-to-end development and integration fixtures for Phase 3.3.1 only.",
+    "not_for_held_out_benchmark": true,
+    "schema_version": "1.0"
+  },
+  "fr_employment_contract_v1": {
+    "local_only": {
+      "original_document": "CONTRAT DE TRAVAIL À DURÉE INDÉTERMINÉE\n\nEntre la société TechNova SAS, représentée aux présentes, et Camille Laurent.\n\nArticle 1 — Poste et rattachement\nCamille Laurent est engagé(e) en qualité de Développeur Backend au sein du département Ingénierie Cloud.\n\nArticle 2 — Prise d'effet\nLe présent contrat prend effet le 15 octobre 2026 pour une durée indéterminée (CDI), avec une période d'essai de 12 semaines.\n\nArticle 3 — Rémunération\nLe salaire mensuel brut est fixé à 4 200 EUR pour une durée hebdomadaire de 35 heures.\n\nArticle 4 — Lieu de travail et droit applicable\nLe lieu de travail est situé à Lyon. Le télétravail est autorisé à hauteur de deux jours par semaine. Le contrat est régi par le droit français (France).",
+      "expected_pseudonymized_text": "CONTRAT DE TRAVAIL À DURÉE INDÉTERMINÉE\n\nEntre la société [COMPANY_1], représentée aux présentes, et [GIVENNAME_1] [SURNAME_1].\n\nArticle 1 — Poste et rattachement\n[GIVENNAME_1] [SURNAME_1] est engagé(e) en qualité de Développeur Backend au sein du département Ingénierie Cloud.\n\nArticle 2 — Prise d'effet\nLe présent contrat prend effet le [DATE_1] pour une durée indéterminée (CDI), avec une période d'essai de 12 semaines.\n\nArticle 3 — Rémunération\nLe salaire mensuel brut est fixé à [SALARY_1] EUR pour une durée hebdomadaire de 35 heures.\n\nArticle 4 — Lieu de travail et droit applicable\nLe lieu de travail est situé à [CITY_1]. Le télétravail est autorisé à hauteur de deux jours par semaine. Le contrat est régi par le droit français (France).",
+      "local_mapping": {
+        "[COMPANY_1]": "TechNova SAS",
+        "[GIVENNAME_1]": "Camille",
+        "[SURNAME_1]": "Laurent",
+        "[DATE_1]": "15 octobre 2026",
+        "[SALARY_1]": "4 200",
+        "[CITY_1]": "Lyon"
+      }
+    },
+    "cloud_boundary": {
+      "v1_request": {
+        "schema_version": "1.0",
+        "document_id": "HYBRID_DEV_FR_CONTRACT_001",
+        "document_type": "employment_contract",
+        "language": "fr",
+        "anonymized_text": "CONTRAT DE TRAVAIL À DURÉE INDÉTERMINÉE\n\nEntre la société [COMPANY_1], représentée aux présentes, et [GIVENNAME_1] [SURNAME_1].\n\nArticle 1 — Poste et rattachement\n[GIVENNAME_1] [SURNAME_1] est engagé(e) en qualité de Développeur Backend au sein du département Ingénierie Cloud.\n\nArticle 2 — Prise d'effet\nLe présent contrat prend effet le [DATE_1] pour une durée indéterminée (CDI), avec une période d'essai de 12 semaines.\n\nArticle 3 — Rémunération\nLe salaire mensuel brut est fixé à [SALARY_1] EUR pour une durée hebdomadaire de 35 heures.\n\nArticle 4 — Lieu de travail et droit applicable\nLe lieu de travail est situé à [CITY_1]. Le télétravail est autorisé à hauteur de deux jours par semaine. Le contrat est régi par le droit français (France)."
+      },
+      "expected_cloud_extraction": {
+        "document_type": "employment_contract",
+        "employee": "[GIVENNAME_1] [SURNAME_1]",
+        "employer": "[COMPANY_1]",
+        "position": "Développeur Backend",
+        "department": "Ingénierie Cloud",
+        "start_date": "[DATE_1]",
+        "end_date": null,
+        "duration_months": null,
+        "contract_type": "CDI",
+        "gross_monthly_salary": "[SALARY_1]",
+        "currency": "EUR",
+        "work_location": "[CITY_1]",
+        "remote_work": true,
+        "trial_period_weeks": 12,
+        "weekly_hours": 35.0,
+        "governing_law": "France"
+      }
+    },
+    "local_reconstruction": {
+      "expected_reconstructed_values": {
+        "document_type": "employment_contract",
+        "employee": "Camille Laurent",
+        "employer": "TechNova SAS",
+        "position": "Développeur Backend",
+        "department": "Ingénierie Cloud",
+        "start_date": "15 octobre 2026",
+        "end_date": null,
+        "duration_months": null,
+        "contract_type": "CDI",
+        "gross_monthly_salary": "4 200",
+        "currency": "EUR",
+        "work_location": "Lyon",
+        "remote_work": true,
+        "trial_period_weeks": 12,
+        "weekly_hours": 35.0,
+        "governing_law": "France"
+      }
+    }
+  },
+  "en_cv_masked_graduation_year_v1": {
+    "local_only": {
+      "original_document": "Name: Jordan Taylor\nEmail: jordan.taylor@example.org\nPhone: +44 7700 900123\nCity: Bristol\n\nCurrent Title: Cloud Data Engineer\nExperience: 4 years\n\nSkills: Python, FastAPI, PostgreSQL\nLanguages: English (native), French (B1)\n\nEducation\nMSc in Software Engineering — 2021",
+      "expected_pseudonymized_text": "Name: [GIVENNAME_1] [SURNAME_1]\nEmail: [EMAIL_1]\nPhone: [TELEPHONENUM_1]\nCity: [CITY_1]\n\nCurrent Title: Cloud Data Engineer\nExperience: 4 years\n\nSkills: Python, FastAPI, PostgreSQL\nLanguages: English (native), French (B1)\n\nEducation\nMSc in Software Engineering — [DATE_1]",
+      "local_mapping": {
+        "[GIVENNAME_1]": "Jordan",
+        "[SURNAME_1]": "Taylor",
+        "[EMAIL_1]": "jordan.taylor@example.org",
+        "[TELEPHONENUM_1]": "+44 7700 900123",
+        "[CITY_1]": "Bristol",
+        "[DATE_1]": "2021"
+      }
+    },
+    "cloud_boundary": {
+      "v1_request": {
+        "schema_version": "1.0",
+        "document_id": "HYBRID_DEV_EN_CV_001",
+        "document_type": "cv",
+        "language": "en",
+        "anonymized_text": "Name: [GIVENNAME_1] [SURNAME_1]\nEmail: [EMAIL_1]\nPhone: [TELEPHONENUM_1]\nCity: [CITY_1]\n\nCurrent Title: Cloud Data Engineer\nExperience: 4 years\n\nSkills: Python, FastAPI, PostgreSQL\nLanguages: English (native), French (B1)\n\nEducation\nMSc in Software Engineering — [DATE_1]"
+      },
+      "expected_cloud_extraction": {
+        "document_type": "cv",
+        "candidate": "[GIVENNAME_1] [SURNAME_1]",
+        "email": "[EMAIL_1]",
+        "phone": "[TELEPHONENUM_1]",
+        "location": "[CITY_1]",
+        "current_title": "Cloud Data Engineer",
+        "total_experience_years": 4.0,
+        "skills": ["Python", "FastAPI", "PostgreSQL"],
+        "languages": ["English (native)", "French (B1)"],
+        "highest_degree": "MSc",
+        "field_of_study": "Software Engineering",
+        "graduation_year": "[DATE_1]"
+      }
+    },
+    "local_reconstruction": {
+      "expected_reconstructed_values": {
+        "document_type": "cv",
+        "candidate": "Jordan Taylor",
+        "email": "jordan.taylor@example.org",
+        "phone": "+44 7700 900123",
+        "location": "Bristol",
+        "current_title": "Cloud Data Engineer",
+        "total_experience_years": 4.0,
+        "skills": ["Python", "FastAPI", "PostgreSQL"],
+        "languages": ["English (native)", "French (B1)"],
+        "highest_degree": "MSc",
+        "field_of_study": "Software Engineering",
+        "graduation_year": "2021"
+      }
+    }
+  }
+}
