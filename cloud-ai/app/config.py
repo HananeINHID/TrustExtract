@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +17,15 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
     api_port: int = 8000
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
+
+    # Bounded retry policy for transient Gemini API errors (Phase 2.2)
+    gemini_retry_max_attempts: int = Field(default=4, ge=1, le=10)
+    gemini_retry_initial_delay_seconds: float = Field(default=1.0, ge=0.0, le=30.0)
+    gemini_retry_max_delay_seconds: float = Field(default=8.0, ge=0.0, le=60.0)
+    gemini_retry_backoff_factor: float = Field(default=2.0, ge=1.0, le=5.0)
+    gemini_retry_jitter_ratio: float = Field(default=0.25, ge=0.0, le=1.0)
+    gemini_retry_max_total_duration_seconds: float = Field(default=20.0, ge=0.0, le=120.0)
+    gemini_request_timeout_ms: int | None = Field(default=None, ge=1000, le=120000)
 
     @property
     def allowed_origins(self) -> list[str]:
