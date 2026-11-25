@@ -30,8 +30,8 @@ The following decisions were jointly approved and must not be revisited independ
 
 | # | Decision |
 |---|---|
-| 1 | Supported languages: **fr** (French) and **en** (English) exclusively. |
-| 2 | Unsupported languages must be **blocked locally before cloud transmission**. |
+| 1 | Supported languages: **fr** (French) and **en** (English) exclusively. Mixed French and English documents are accepted; the primary language is represented by `fr` or `en`. |
+| 2 | Other languages must be **blocked or reviewed locally before cloud transmission**. |
 | 3 | Supported document types: **employment_contract**, **invoice**, **cv**. |
 | 4 | The user selects the document type before processing. |
 | 5 | Local AI uses **XLM-RoBERTa** for 19 sensitive entity NER categories. |
@@ -51,13 +51,14 @@ The following decisions were jointly approved and must not be revisited independ
 
 | # | Decision |
 |---|---|
-| 17 | **Recursive local reconstruction of JSON values only.** |
-| 18 | **JSON keys and metadata must remain unchanged** during local reconstruction. |
-| 19 | **Identical entity detections are merged locally.** |
-| 20 | **Overlapping spans are resolved locally before pseudonymization.** *(Note: the exact NER vs. rule overlap priority policy is owned by Member 1 in `local-ai/` and is intentionally not prescribed here.)* |
-| 21 | **Placeholder generation must avoid collisions** with existing source text (e.g., if `[DATE_1]` already appears literally in input text, generated indices must skip collisions). |
-| 22 | **Graduation years and contextual chronological years** (e.g. degree graduation year on a CV) **may be masked as `DATE`** (e.g. `[DATE_1]`). Cloud AI supports either a numerical year, a `[DATE_N]` placeholder, or `null` for `graduation_year`. |
-| 23 | **Arbitrary four-digit numbers must not automatically be classified as dates** (e.g. building numbers, reference codes, salaries, or IDs). |
+| 17 | **Recursive JSON values are supported in `extracted_fields`** (strings, numbers, booleans, `null`, lists, and nested objects). |
+| 18 | **Recursive local reconstruction of JSON values only.** |
+| 19 | **JSON keys and response metadata must remain unchanged** during local reconstruction. |
+| 20 | **Identical entity detections are merged locally.** |
+| 21 | **Overlapping spans are resolved locally before pseudonymization.** *(Note: the exact NER vs. rule overlap priority policy is owned by Member 1 in `local-ai/` and is intentionally not prescribed here.)* |
+| 22 | **Placeholder generation must avoid collisions** with existing source text (e.g., if `[DATE_1]` already appears literally in input text, generated indices must skip collisions). |
+| 23 | **Graduation years and contextual chronological years** (e.g. degree graduation year on a CV) **may be masked as `DATE`** (e.g. `[DATE_1]`). Cloud AI supports either a numerical year, a `[DATE_N]` placeholder, or `null` for `graduation_year`. |
+| 24 | **Arbitrary four-digit numbers must not automatically be classified as dates** (e.g. building numbers, reference codes, salaries, or IDs). |
 
 ---
 
@@ -252,7 +253,7 @@ Only the following five fields may be sent to `POST /api/v1/extract`.
 | `document_id` | `string` | Yes | Echoed opaque document identifier (metadata — do NOT reconstruct) |
 | `status` | `Literal["success", "partial", "error"]` | Yes | `"success"` if valid, `"partial"` if pseudonym integrity warnings/violations occurred |
 | `document_type` | `string` | Yes | Document type (`employment_contract`, `invoice`, `cv`) (metadata) |
-| `extracted_fields` | `dict[str, str \| int \| float \| bool \| None]` *(see Q1/Q6 below)* | Yes | **Target object for recursive local reconstruction of JSON values only.** Keys remain unchanged. |
+| `extracted_fields` | `dict[str, JsonValue]` (strings, numbers, booleans, `null`, lists, nested objects) | Yes | **Target object for recursive local reconstruction of JSON values only.** Keys remain unchanged. |
 | `warnings` | `list[string]` | Yes (default `[]`) | Diagnostic/pseudonym warnings (metadata — do NOT reconstruct) |
 | `inference_source` | `Literal["academic_gemini_api", "firebase_ai_on_device", "firebase_ai_in_cloud", "unavailable"] \| None` | No (default `None`) | Inference backend identifier (metadata) |
 
@@ -289,12 +290,11 @@ Only the following five fields may be sent to `POST /api/v1/extract`.
 }
 ```
 
-> **Known CV Schema Alignment Item (Requires Member 1 Confirmation — Q6):**  
-> `CVExtraction` produces `skills: list[str]` and `languages: list[str]` inside `extracted_fields`,
-> whereas the current `ExtractionResponse` (`cloud-ai/app/schemas/response.py`) and
-> `shared/schemas/extraction_result.schema.json` declare `extracted_fields` values as
-> `str | int | float | bool | None` only (without `list[str]`). Widening `extracted_fields`
-> to support `list[str]` (consistent with recursive JSON value reconstruction) requires joint approval.
+> **Resolution:** Both members approved recursive JSON values (`JsonValue` in
+> `cloud-ai/app/schemas/response.py` and recursive `#/$defs/json_value` in
+> `shared/schemas/extraction_result.schema.json`), allowing CV lists (`skills`,
+> `languages`) and nested objects inside `extracted_fields` while preserving all
+> JSON keys and envelope metadata unchanged.
 
 ---
 
@@ -310,15 +310,15 @@ Only the following five fields may be sent to `POST /api/v1/extract`.
 
 ---
 
-## 8. Decisions Requiring Member 1 Confirmation
+## 8. Shared Decisions Status & Member 1 Scope
 
-| # | Question | Status / Notes |
+| # | Topic | Status / Notes |
 |---|---|---|
-| Q1 | Should `ExtractionResponse.extracted_fields` (and `shared/schemas/extraction_result.schema.json`) be widened to accept `list[str]` (or recursive JSON values) so `CVExtraction` (`skills`, `languages`) can pass HTTP response validation without a Pydantic error? | **Open — blocking full HTTP CV response serialization** |
-| Q2 | Exact NER vs. rule overlap resolution priority order inside `local-ai/` (approved to be resolved locally before pseudonymization, priority owned by Member 1). | Local-only (info only) |
-| Q3 | Exact collision-avoidance counter strategy when `[CATEGORY_N]` already exists literally in source text. | Local-only (info only) |
-| Q4 | Expected cloud behavior if a request claims `language="fr"` or `"en"` after local language check, e.g., bilingual/mixed snippets inside a document. | Open |
-| Q5 | Are any additional sensitive entity categories planned beyond the approved 22 for the 60-document benchmark? | Confirmed 22 for V1 |
+| D1 | Recursive JSON values in `extracted_fields` (`JsonValue` / `#/$defs/json_value`) | **Approved** (resolved in `response.py` and `extraction_result.schema.json`) |
+| D2 | Mixed French and English documents | **Approved** — accepted under primary `language` (`"fr"` or `"en"`); unsupported languages blocked/reviewed locally |
+| D3 | Approved V1 category set | **Approved** — frozen at 22 categories (19 NER + 3 rule-based) |
+| M1-1 | Exact NER vs. rule overlap resolution priority inside `local-ai/` | Local-only (owned by Member 1) |
+| M1-2 | Exact collision-avoidance counter strategy inside `local-ai/` | Local-only (owned by Member 1) |
 
 ---
 
@@ -329,4 +329,5 @@ Only the following five fields may be sent to `POST /api/v1/extract`.
 | 0.1 | Pre-Phase-2 | Informal, no shared document |
 | 0.9 | Phase 2 completion | Old `PERSON_001` format, `privacy_review` field |
 | 1.0 | 2026-11-25 | V1 bracket format `[CATEGORY_INDEX]`, 22 categories, strict 5-field request |
-| **1.0.1** | **2026-11-25** | **Added Phase 3.3.1 hybrid decisions (recursive value-only reconstruction, span merging, collision avoidance, masked graduation_year, 4-digit rule, local language block) and exact response contract** |
+| 1.0.1 | 2026-11-25 | Added Phase 3.3.1 hybrid decisions and exact response envelope |
+| **1.1** | **2026-11-25** | **Approved recursive JSON values in `extracted_fields` (`JsonValue` + JSON Schema `$defs/json_value`) and mixed FR/EN primary-language policy** |
