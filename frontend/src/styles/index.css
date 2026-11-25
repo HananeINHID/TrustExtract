@@ -1,33 +1,99 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,300;1,9..144,400&family=Manrope:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap");
 @import "tailwindcss";
 
+/* ─── Design Tokens ───────────────────────────────────────────── */
 @theme {
-  --color-midnight: #0f172a;
-  --color-trust: #2563eb;
-  --color-privacy: #14b8a6;
-  --color-paper: #f8fafc;
-  --color-slateish: #64748b;
-  --font-sans: "Segoe UI", "Inter", system-ui, sans-serif;
+  /* Brand palette — "The Secret Archive" */
+  --color-ivory:      #F4F0E6;
+  --color-paper:      #FFFEF8;
+  --color-ink:        #20201E;
+  --color-burgundy:   #842D42;
+  --color-sage:       #C3C9AA;
+  --color-sand:       #D8CDBD;
+  --color-muted:      #66645F;
+  --color-border:     #E2DDD4;
+  --color-burgundy-light: #F5EEF0;
+
+  /* Typography */
+  --font-editorial: "Fraunces", "Georgia", serif;
+  --font-interface: "Manrope", "Inter", system-ui, sans-serif;
+  --font-mono:      "IBM Plex Mono", "Consolas", monospace;
 }
 
-html,
-body,
-#root {
+/* ─── Base Reset ─────────────────────────────────────────────── */
+html, body, #root {
   min-height: 100%;
 }
 
 body {
   margin: 0;
   background: var(--color-paper);
-  color: var(--color-midnight);
-  font-family: var(--font-sans);
+  color: var(--color-ink);
+  font-family: var(--font-interface);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }
 
-.inference-local {
-  border-color: var(--color-privacy);
-  background: color-mix(in srgb, var(--color-privacy) 12%, white);
+/* ─── Selection ──────────────────────────────────────────────── */
+::selection {
+  background: color-mix(in srgb, var(--color-burgundy) 20%, transparent);
 }
 
-.inference-cloud {
-  border-color: var(--color-trust);
-  background: color-mix(in srgb, var(--color-trust) 12%, white);
+/* ─── Scrollbar (subtle) ─────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-sand); border-radius: 3px; }
+
+/* ─── Utility Classes ────────────────────────────────────────── */
+.font-editorial { font-family: var(--font-editorial); }
+.font-interface { font-family: var(--font-interface); }
+.font-mono      { font-family: var(--font-mono); }
+
+/* Category badge tones */
+.badge-ner   { background: color-mix(in srgb, var(--color-burgundy) 12%, var(--color-paper)); color: var(--color-burgundy); border-color: color-mix(in srgb, var(--color-burgundy) 25%, transparent); }
+.badge-rule  { background: color-mix(in srgb, var(--color-sage) 30%, var(--color-paper)); color: #3D4A2A; border-color: color-mix(in srgb, var(--color-sage) 60%, transparent); }
+.badge-local { background: color-mix(in srgb, var(--color-sage) 25%, var(--color-paper)); color: #3D4A2A; border-color: var(--color-sage); }
+.badge-cloud { background: color-mix(in srgb, var(--color-burgundy) 10%, var(--color-paper)); color: var(--color-burgundy); border-color: color-mix(in srgb, var(--color-burgundy) 30%, transparent); }
+.badge-demo  { background: var(--color-ivory); color: var(--color-muted); border-color: var(--color-sand); }
+
+/* Placeholder token highlight */
+.placeholder-token {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  background: color-mix(in srgb, var(--color-burgundy) 12%, var(--color-paper));
+  color: var(--color-burgundy);
+  border: 1px solid color-mix(in srgb, var(--color-burgundy) 25%, transparent);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+/* Smooth focus rings */
+*:focus-visible {
+  outline: 2px solid var(--color-burgundy);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Stage animation */
+@keyframes stage-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.stage-enter { animation: stage-enter 0.35s ease both; }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.3; }
+}
+.pulse-dot { animation: pulse-dot 1.4s ease infinite; }
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.shimmer {
+  background: linear-gradient(90deg, var(--color-ivory) 25%, var(--color-sand) 50%, var(--color-ivory) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
 }
