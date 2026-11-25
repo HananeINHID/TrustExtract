@@ -48,6 +48,11 @@ async def redact_logs(
 
 @app.exception_handler(TrustExtractError)
 async def handle_domain_error(_request: Request, exc: TrustExtractError) -> JSONResponse:
+    """Handle all TrustExtractError subclasses uniformly.
+
+    The message field is safe to expose: it never contains API keys or secrets.
+    The HTTP status code is set by the exception class.
+    """
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
 
 
