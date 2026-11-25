@@ -1,0 +1,138 @@
+{
+  "smoke_fr_contract": {
+    "request": {
+      "schema_version": "1.0",
+      "document_id": "SMOKE_FR_CONTRACT_001",
+      "document_type": "employment_contract",
+      "language": "fr",
+      "anonymized_text": "[GIVENNAME_1] [SURNAME_1] est engagé(e) par [COMPANY_1] en qualité de Développeur Backend à compter du [DATE_1] pour une durée indéterminée (CDI). Le salaire mensuel brut est de [SALARY_1] EUR. Lieu de travail : [CITY_1]. Période d'essai : 3 mois. Horaires : 35 heures par semaine."
+    },
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "Développeur Backend",
+      "start_date": "[DATE_1]",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": "EUR",
+      "contract_type": "CDI",
+      "work_location": "[CITY_1]",
+      "trial_period_weeks": 13,
+      "weekly_hours": 35.0,
+      "end_date": null,
+      "duration_months": null,
+      "remote_work": null
+    }
+  },
+  "smoke_en_contract": {
+    "request": {
+      "schema_version": "1.0",
+      "document_id": "SMOKE_EN_CONTRACT_001",
+      "document_type": "employment_contract",
+      "language": "en",
+      "anonymized_text": "[GIVENNAME_1] [SURNAME_1] is hired by [COMPANY_1] as a Cloud Infrastructure Engineer starting [DATE_1] on a permanent basis. Monthly gross salary: [SALARY_1] GBP. Work location: [CITY_1]. Working hours: 40 hours per week. No probation period."
+    },
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "Cloud Infrastructure Engineer",
+      "start_date": "[DATE_1]",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": "GBP",
+      "contract_type": "permanent",
+      "work_location": "[CITY_1]",
+      "weekly_hours": 40.0,
+      "trial_period_weeks": null,
+      "end_date": null,
+      "duration_months": null,
+      "remote_work": null
+    }
+  },
+  "smoke_fr_invoice": {
+    "request": {
+      "schema_version": "1.0",
+      "document_id": "SMOKE_FR_INVOICE_001",
+      "document_type": "invoice",
+      "language": "fr",
+      "anonymized_text": "Facture N° FAC-2026-055\nÉmetteur : [COMPANY_1]\nDestinataire : [COMPANY_2]\nDate d'émission : [DATE_1] | Date d'échéance : [DATE_2]\nPrestation : Conseil en transformation numérique\nMontant HT : [AMOUNT_1]\nTVA (20%) : [AMOUNT_2]\nTotal TTC : [AMOUNT_3]\nMode de paiement : virement bancaire"
+    },
+    "expected": {
+      "invoice_number": "FAC-2026-055",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_3]",
+      "tax_rate_percent": 20.0,
+      "currency": null,
+      "service_description": "Conseil en transformation numérique",
+      "payment_method": "virement bancaire"
+    }
+  },
+  "smoke_en_invoice": {
+    "request": {
+      "schema_version": "1.0",
+      "document_id": "SMOKE_EN_INVOICE_001",
+      "document_type": "invoice",
+      "language": "en",
+      "anonymized_text": "Invoice #INV-2026-078\nIssuer: [COMPANY_1]\nBill To: [COMPANY_2]\nDate: [DATE_1] | Due: [DATE_2]\nService: Cloud infrastructure consulting — Q4 2026\nAmount excl. VAT: [AMOUNT_1] EUR\nVAT (20%): [AMOUNT_2] EUR\nTotal incl. VAT: [AMOUNT_3] EUR\nPayment: bank transfer"
+    },
+    "expected": {
+      "invoice_number": "INV-2026-078",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_3]",
+      "tax_rate_percent": 20.0,
+      "currency": "EUR",
+      "service_description": "Cloud infrastructure consulting — Q4 2026",
+      "payment_method": "bank transfer"
+    }
+  },
+  "smoke_fr_cv": {
+    "request": {
+      "schema_version": "1.0",
+      "document_id": "SMOKE_FR_CV_001",
+      "document_type": "cv",
+      "language": "fr",
+      "anonymized_text": "Nom : [GIVENNAME_1] [SURNAME_1]\nEmail : [EMAIL_1]\nTéléphone : [TELEPHONENUM_1]\nVille : [CITY_1]\n\nPoste actuel : Ingénieur DevOps\nExpérience : 7 ans\n\nCompétences : Python, Docker, Kubernetes, Terraform, CI/CD, AWS\nLangues : Français (natif), Anglais (C1)\n\nFormation\nMaster Informatique — [DATE_1]\nSpécialisation : Cloud Computing"
+    },
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": "[TELEPHONENUM_1]",
+      "location": "[CITY_1]",
+      "current_title": "Ingénieur DevOps",
+      "total_experience_years": 7.0,
+      "highest_degree": "Master Informatique",
+      "field_of_study": "Cloud Computing",
+      "graduation_year": null,
+      "skills_contains": ["Python", "Docker", "Kubernetes", "Terraform", "AWS"],
+      "languages_contains": ["Français", "Anglais"]
+    }
+  },
+  "smoke_en_cv": {
+    "request": {
+      "schema_version": "1.0",
+      "document_id": "SMOKE_EN_CV_001",
+      "document_type": "cv",
+      "language": "en",
+      "anonymized_text": "Name: [GIVENNAME_1] [SURNAME_1]\nEmail: [EMAIL_1]\nPhone: [TELEPHONENUM_1]\nLocation: [CITY_1]\n\nCurrent role: Senior Machine Learning Engineer\nExperience: 5 years\n\nSkills: Python, TensorFlow, PyTorch, SQL, MLflow, GCP\nLanguages: English (native), Spanish (B2)\n\nEducation\nMSc Computer Science — 2019\nSpecialization: Artificial Intelligence"
+    },
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": "[TELEPHONENUM_1]",
+      "location": "[CITY_1]",
+      "current_title": "Senior Machine Learning Engineer",
+      "total_experience_years": 5.0,
+      "highest_degree": "MSc Computer Science",
+      "field_of_study": "Artificial Intelligence",
+      "graduation_year": 2019,
+      "skills_contains": ["Python", "TensorFlow", "PyTorch", "SQL", "GCP"],
+      "languages_contains": ["English", "Spanish"]
+    }
+  }
+}
