@@ -311,7 +311,7 @@ class TestFastAPIErrorRoutes:
 
     def _post_extract(self, client):
         return client.post(
-            "/api/v1/extract",
+            "/api/v1/extract/legacy",
             json={
                 "document_id": "doc_err",
                 "document_type": "employment_contract",
@@ -386,7 +386,7 @@ class TestFastAPIErrorRoutes:
         try:
             client = TestClient(app)
             response = client.post(
-                "/api/v1/extract",
+                "/api/v1/extract/legacy",
                 json={
                     "document_id": "doc_x",
                     "document_type": "unknown_type",
