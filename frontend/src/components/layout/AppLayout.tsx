@@ -1,45 +1,65 @@
-import { Shield } from "lucide-react";
-import { NavLink, Outlet } from "react-router-dom";
-
-const links = [
-  { to: "/", label: "Home" },
-  { to: "/dashboard", label: "Dashboard" },
-  { to: "/upload", label: "Upload" },
-  { to: "/anonymization", label: "Anonymization" },
-  { to: "/extraction", label: "Extraction" },
-  { to: "/results", label: "Results" },
-  { to: "/history", label: "History" },
-  { to: "/settings", label: "Settings" },
-];
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { FilePlus, Clock, Settings, LayoutDashboard } from "lucide-react";
+import { Logo } from "../branding/Logo";
+import { useI18n } from "../../i18n/index";
+import { usePipeline } from "../../contexts/PipelineContext";
+import { Badge } from "../ui/Badge";
 
 export function AppLayout() {
+  const { t, locale, setLocale } = useI18n();
+  const { state } = usePipeline();
+  const navigate = useNavigate();
+
+  const links = [
+    { to: "/", label: t.nav.home, icon: <LayoutDashboard size={15} /> },
+    { to: "/upload", label: t.nav.newCase, icon: <FilePlus size={15} /> },
+    { to: "/history", label: t.nav.history, icon: <Clock size={15} /> },
+    { to: "/settings", label: t.nav.settings, icon: <Settings size={15} /> },
+  ];
+
   return (
-    <div className="min-h-screen bg-paper text-midnight">
-      <header className="border-b border-slateish/20 bg-midnight text-paper">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <Shield className="h-6 w-6 text-privacy" />
-            <div>
-              <p className="text-sm font-semibold tracking-wide">TrustExtract</p>
-              <p className="text-xs text-paper/70">Protect locally. Extract intelligently.</p>
-            </div>
-          </div>
-          <nav className="flex flex-wrap gap-3 text-sm">
+    <div className="min-h-screen bg-[#FFFEF8] text-[#20201E]">
+      {/* Top bar */}
+      <header className="border-b border-[#E2DDD4] bg-[#20201E]">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-3">
+          <button onClick={() => navigate("/")} className="focus-visible:outline-none">
+            <Logo size={30} />
+          </button>
+          <nav className="flex items-center gap-1">
             {links.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
+                end={link.to === "/"}
                 className={({ isActive }) =>
-                  `rounded-full px-3 py-1 ${isActive ? "bg-trust text-white" : "text-paper/80 hover:text-white"}`
+                  `flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-interface transition-colors ${
+                    isActive
+                      ? "bg-[#842D42] text-[#FFFEF8]"
+                      : "text-[#D8CDBD] hover:text-[#FFFEF8] hover:bg-white/5"
+                  }`
                 }
               >
+                {link.icon}
                 {link.label}
               </NavLink>
             ))}
           </nav>
+          <div className="flex items-center gap-3">
+            {state.mode === "mock" && (
+              <Badge tone="demo">{t.demoMode}</Badge>
+            )}
+            <button
+              onClick={() => setLocale(locale === "en" ? "fr" : "en")}
+              className="font-mono text-xs tracking-widest text-[#D8CDBD] hover:text-white border border-[#D8CDBD]/30 rounded px-2 py-1 transition-colors"
+            >
+              {t.switchLang}
+            </button>
+          </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-10">
+
+      {/* Page content */}
+      <main>
         <Outlet />
       </main>
     </div>
