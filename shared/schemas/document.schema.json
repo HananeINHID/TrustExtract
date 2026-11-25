@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trustextract.local/schemas/document.schema.json",
+  "title": "LocalDocument",
+  "description": "Local-only representation. Original text and correspondence tables must never leave the user device.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["document_id", "source_type", "language", "created_at"],
+  "properties": {
+    "document_id": { "type": "string", "minLength": 1 },
+    "source_type": { "type": "string", "enum": ["pdf", "txt", "image"] },
+    "language": { "type": "string", "minLength": 2 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "original_filename": { "type": "string" },
+    "text_extracted": { "type": "boolean" },
+    "stored_locally_only": { "type": "boolean", "const": true }
+  }
+}

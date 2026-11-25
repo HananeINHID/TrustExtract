@@ -1,0 +1,87 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.p12
+*.key
+*.crt
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+pubsub-emulator-data/
+firebase-export-*
+.appcheck.debug
+app-check-debug-token.txt
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+*.egg-info/
+dist/
+build/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+npm-debug.log*
+.DS_Store
+
+# Local AI artifacts and private data
+local-ai/model_artifacts/pretrained/*
+local-ai/model_artifacts/fine_tuned/*
+!local-ai/model_artifacts/pretrained/.gitkeep
+!local-ai/model_artifacts/fine_tuned/.gitkeep
+local-ai/datasets/raw/*
+local-ai/datasets/processed/*
+local-ai/datasets/annotated/*
+!local-ai/datasets/raw/.gitkeep
+!local-ai/datasets/processed/.gitkeep
+!local-ai/datasets/annotated/.gitkeep
+*.bin
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
+*.h5
+
+# User documents, correspondence tables, private results
+**/user_documents/
+**/vault/
+**/*correspondence*
+**/*mapping*table*
+private_results/
+benchmarks/results/*
+!benchmarks/results/.gitkeep
+
+# Caches and OS
+.cache/
+.huggingface/
+.torch/
+Thumbs.db
+Desktop.ini
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Docker
+*.tar

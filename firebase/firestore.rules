@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /documents/{documentId} {
+      allow read: if isSignedIn() && resource.data.owner_uid == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.owner_uid == request.auth.uid
+        && request.resource.data.keys().hasAll(['owner_uid', 'privacy_review_status', 'contains_original_pii'])
+        && request.resource.data.contains_original_pii == false
+        && request.resource.data.privacy_review_status == 'approved';
+      allow update, delete: if isSignedIn() && resource.data.owner_uid == request.auth.uid
+        && request.resource.data.contains_original_pii == false;
+    }
+
+    match /extraction_results/{resultId} {
+      allow read: if isSignedIn() && resource.data.owner_uid == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.owner_uid == request.auth.uid
+        && request.resource.data.keys().hasAll(['owner_uid', 'document_id', 'status']);
+      allow update, delete: if isSignedIn() && resource.data.owner_uid == request.auth.uid;
+    }
+
+    match /audit_events/{eventId} {
+      allow read: if isSignedIn() && resource.data.owner_uid == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.owner_uid == request.auth.uid
+        && !request.resource.data.keys().hasAny(['original_text', 'correspondence_table', 'pii_values']);
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

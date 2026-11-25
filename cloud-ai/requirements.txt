@@ -1,0 +1,10 @@
+google-genai
+fastapi
+uvicorn[standard]
+python-dotenv
+pydantic
+pydantic-settings
+firebase-admin
+pytest
+httpx
+jsonschema

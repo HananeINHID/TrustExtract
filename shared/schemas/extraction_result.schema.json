@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trustextract.local/schemas/extraction_result.schema.json",
+  "title": "ExtractionResponse",
+  "description": "Remote extraction result. Pseudonyms must be preserved. Missing fields are null. Original PII must not be inferred.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["document_id", "status", "document_type", "extracted_fields", "warnings"],
+  "properties": {
+    "document_id": { "type": "string", "minLength": 1 },
+    "status": { "type": "string", "enum": ["success", "partial", "error"] },
+    "document_type": { "type": "string", "minLength": 1 },
+    "extracted_fields": {
+      "type": "object",
+      "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "inference_source": {
+      "type": "string",
+      "enum": ["academic_gemini_api", "firebase_ai_on_device", "firebase_ai_in_cloud", "unavailable"]
+    }
+  }
+}

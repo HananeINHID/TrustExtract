@@ -1,0 +1,3 @@
+# Placeholder — prompt engineering is not finalized.
+# Classify the document type from pseudonymized text only.
+# Do not attempt to recover original personal values.

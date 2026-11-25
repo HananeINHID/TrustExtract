@@ -1,0 +1,4 @@
+# Placeholder — prompt engineering is not finalized.
+# Extract only the requested fields from the pseudonymized text.
+# Preserve placeholders such as PERSON_001.
+# Return null when a field is absent. Do not invent values.

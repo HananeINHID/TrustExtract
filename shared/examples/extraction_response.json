@@ -1,0 +1,13 @@
+{
+  "document_id": "doc_001",
+  "status": "success",
+  "document_type": "employment_contract",
+  "extracted_fields": {
+    "employee": "PERSON_001",
+    "company": "COMPANY_001",
+    "start_date": "2026-09-01",
+    "position": null
+  },
+  "warnings": [],
+  "inference_source": "academic_gemini_api"
+}

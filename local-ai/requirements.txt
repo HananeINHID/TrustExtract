@@ -1,0 +1,16 @@
+numpy
+pandas
+scikit-learn
+pymupdf
+pillow
+pytesseract
+python-dotenv
+pydantic
+pytest
+jsonschema
+jupyter
+ipykernel
+# Heavy NLP stack. Installed by setup scripts; no pretrained weights are downloaded.
+torch
+transformers
+datasets

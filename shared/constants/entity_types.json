@@ -1,0 +1,14 @@
+{
+  "version": "0.1.0",
+  "entity_types": [
+    { "id": "PERSON", "placeholder_prefix": "PERSON", "description": "Person names" },
+    { "id": "ORG", "placeholder_prefix": "COMPANY", "description": "Organizations and companies" },
+    { "id": "LOC", "placeholder_prefix": "LOCATION", "description": "Locations" },
+    { "id": "DATE", "placeholder_prefix": "DATE", "description": "Dates that may identify a person" },
+    { "id": "EMAIL", "placeholder_prefix": "EMAIL", "description": "Email addresses" },
+    { "id": "PHONE", "placeholder_prefix": "PHONE", "description": "Phone numbers" },
+    { "id": "ADDRESS", "placeholder_prefix": "ADDRESS", "description": "Postal addresses" },
+    { "id": "ID", "placeholder_prefix": "ID", "description": "National or employee identifiers" },
+    { "id": "IBAN", "placeholder_prefix": "IBAN", "description": "Bank account identifiers" }
+  ]
+}
