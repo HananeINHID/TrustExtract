@@ -48,8 +48,8 @@ def test_extract_rejects_unapproved_review() -> None:
     assert response.status_code == 403
 
 
-def test_extract_without_gemini_returns_explicit_error() -> None:
-    response = client.post(
+def test_extract_without_gemini_returns_explicit_error(unconfigured_client) -> None:
+    response = unconfigured_client.post(
         "/api/v1/extract",
         json={
             "document_id": "doc_001",
