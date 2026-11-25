@@ -458,6 +458,7 @@ _INTEGRATION_ENABLED = os.environ.get("RUN_GEMINI_INTEGRATION", "0") == "1"
 _INTEGRATION_REASON = "Set RUN_GEMINI_INTEGRATION=1 to run live Gemini tests."
 
 
+@pytest.mark.integration
 @pytest.mark.skipif(not _INTEGRATION_ENABLED, reason=_INTEGRATION_REASON)
 class TestBilingualIntegration:
     """Live Gemini tests — requires RUN_GEMINI_INTEGRATION=1 and valid GEMINI_API_KEY."""
