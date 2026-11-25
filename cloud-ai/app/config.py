@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = ""
     app_env: str = "development"
+    enable_legacy_endpoint: bool | None = None
     api_host: str = "127.0.0.1"
     api_port: int = 8000
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
@@ -34,6 +35,16 @@ class Settings(BaseSettings):
     @property
     def gemini_configured(self) -> bool:
         return bool(self.gemini_api_key.strip() and self.gemini_model.strip())
+
+    @property
+    def legacy_endpoint_enabled(self) -> bool:
+        """Enable /api/v1/extract/legacy only in explicit non-production dev/test mode."""
+        env = self.app_env.strip().lower()
+        if env == "production":
+            return False
+        if self.enable_legacy_endpoint is not None:
+            return self.enable_legacy_endpoint
+        return env in {"development", "dev", "local", "test", "testing"}
 
 
 @lru_cache
