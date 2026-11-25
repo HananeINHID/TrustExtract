@@ -35,7 +35,7 @@ def test_example_response_matches_schema() -> None:
 
 def test_extract_rejects_unapproved_review() -> None:
     response = client.post(
-        "/api/v1/extract",
+        "/api/v1/extract/legacy",
         json={
             "document_id": "doc_001",
             "document_type": "employment_contract",
@@ -50,7 +50,7 @@ def test_extract_rejects_unapproved_review() -> None:
 
 def test_extract_without_gemini_returns_explicit_error(unconfigured_client) -> None:
     response = unconfigured_client.post(
-        "/api/v1/extract",
+        "/api/v1/extract/legacy",
         json={
             "document_id": "doc_001",
             "document_type": "employment_contract",
