@@ -137,9 +137,16 @@ def extract_legacy(
 ) -> ExtractionResponse:
     """Legacy internal endpoint (Phase 2 contract).
 
-    Retained for existing integration tests and historical benchmarks.
+    Retained for existing integration tests and historical benchmarks in
+    development/testing only.  Disabled when app_env='production'.
     Not part of the V1 public API.  New integrations must use POST /api/v1/extract.
     """
+    if not settings.legacy_endpoint_enabled:
+        raise HTTPException(
+            status_code=404,
+            detail="Legacy endpoint is disabled in this environment. Use POST /api/v1/extract.",
+        )
+
     # 1. Privacy gate (legacy requires explicit approval)
     if payload.privacy_review.status != "approved":
         raise PrivacyReviewRequiredError()
