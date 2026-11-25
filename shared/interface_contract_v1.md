@@ -1,7 +1,7 @@
 # TrustExtract — V1 Integration Contract
 
 **Version:** 1.0  
-**Status:** Approved  
+**Status:** Approved (updated for Phase 3.3.1 hybrid integration alignment)  
 **Authors:** Member 1 (Local AI) · Member 2 (Cloud AI)  
 **Branch:** Hanane  
 **Last updated:** 2026-11-25
@@ -16,9 +16,9 @@ This document defines the exact boundary between the **local pseudonymization pi
 
 It specifies:
 - What data may leave the local environment.
-- The exact format of the cloud request.
+- The exact format of the cloud request and current cloud response envelope.
 - The placeholder convention shared by both modules.
-- Decisions that are approved, and decisions that still require Member 1 confirmation.
+- Jointly approved V1 decisions, security guarantees, and open questions requiring Member 1 confirmation.
 
 ---
 
@@ -26,22 +26,38 @@ It specifies:
 
 The following decisions were jointly approved and must not be revisited independently.
 
+### 2.1 Core Architecture & Pseudonymization Decisions
+
 | # | Decision |
 |---|---|
 | 1 | Supported languages: **fr** (French) and **en** (English) exclusively. |
-| 2 | Supported document types: **employment_contract**, **invoice**, **cv**. |
-| 3 | The user selects the document type before processing. |
-| 4 | Local AI uses **XLM-RoBERTa** for 19 sensitive entity NER categories. |
-| 5 | Three complementary categories are detected locally using **rules** (not NER BIO classes). |
-| 6 | Placeholders use the format **`[CATEGORY_INDEX]`** (e.g. `[GIVENNAME_1]`). |
-| 7 | Counters are **independent for each category** and **reset for each document**. |
-| 8 | The **same value** within the same category receives the **same placeholder** in a document. |
-| 9 | All invoice financial amounts are **pseudonymized by default**. |
-| 10 | Financial calculations requiring original values are performed **locally only**. |
-| 11 | Dates, cities and detected addresses are **pseudonymized**. |
-| 12 | **Privacy preview and user validation** are mandatory before cloud transmission. |
-| 13 | Manual corrections update pseudonymized text, detected entities and local mapping consistently. |
-| 14 | Original text, original values and the mapping table **never leave the local environment**. |
+| 2 | Unsupported languages must be **blocked locally before cloud transmission**. |
+| 3 | Supported document types: **employment_contract**, **invoice**, **cv**. |
+| 4 | The user selects the document type before processing. |
+| 5 | Local AI uses **XLM-RoBERTa** for 19 sensitive entity NER categories. |
+| 6 | Three complementary categories are detected locally using **rules** (not NER BIO classes). |
+| 7 | Exactly **22 pseudonym categories** are supported in V1. |
+| 8 | Placeholders use the format **`[CATEGORY_INDEX]`** (e.g. `[GIVENNAME_1]`). |
+| 9 | Counters are **independent for each category** and **reset for each document**. |
+| 10 | The **same value** within the same category receives the **same placeholder** in a document. |
+| 11 | All invoice financial amounts are **pseudonymized by default**. |
+| 12 | Financial calculations requiring original values are performed **locally only**. |
+| 13 | Dates, cities and detected addresses are **pseudonymized**. |
+| 14 | **Privacy preview and user validation** are mandatory before cloud transmission. |
+| 15 | Manual corrections update pseudonymized text, detected entities and local mapping consistently. |
+| 16 | Original text, original values and the mapping table **never leave the local environment**. |
+
+### 2.2 Hybrid Detection, Collision, Date & Reconstruction Decisions (Phase 3.3.1)
+
+| # | Decision |
+|---|---|
+| 17 | **Recursive local reconstruction of JSON values only.** |
+| 18 | **JSON keys and metadata must remain unchanged** during local reconstruction. |
+| 19 | **Identical entity detections are merged locally.** |
+| 20 | **Overlapping spans are resolved locally before pseudonymization.** *(Note: the exact NER vs. rule overlap priority policy is owned by Member 1 in `local-ai/` and is intentionally not prescribed here.)* |
+| 21 | **Placeholder generation must avoid collisions** with existing source text (e.g., if `[DATE_1]` already appears literally in input text, generated indices must skip collisions). |
+| 22 | **Graduation years and contextual chronological years** (e.g. degree graduation year on a CV) **may be masked as `DATE`** (e.g. `[DATE_1]`). Cloud AI supports either a numerical year, a `[DATE_N]` placeholder, or `null` for `graduation_year`. |
+| 23 | **Arbitrary four-digit numbers must not automatically be classified as dates** (e.g. building numbers, reference codes, salaries, or IDs). |
 
 ---
 
@@ -56,6 +72,7 @@ The following decisions were jointly approved and must not be revisited independ
 - **Brackets** `[` and `]` are mandatory. A missing bracket is a validation error.
 - **CATEGORY** is one of the 22 approved categories (all caps, no spaces).
 - **INDEX** is a positive integer starting at **1**, independent per category, per document.
+- Placeholder generation must avoid collisions with pre-existing literal tokens matching `[CATEGORY_INDEX]` in the source document.
 - Composite names use multiple placeholders: `[GIVENNAME_1] [SURNAME_1]`
 
 ### 3.2 Approved Categories (22 total)
@@ -68,7 +85,7 @@ The following decisions were jointly approved and must not be revisited independ
 | `BUILDINGNUM` | Building number |
 | `CITY` | City name |
 | `CREDITCARDNUMBER` | Credit card number |
-| `DATE` | Date that may identify a person |
+| `DATE` | Date (or contextual chronological year, e.g. graduation year) that may identify a person |
 | `DRIVERLICENSENUM` | Driver's licence number |
 | `EMAIL` | Email address |
 | `GENDER` | Gender |
@@ -102,6 +119,7 @@ Téléphone : [TELEPHONENUM_1] | Email : [EMAIL_1]
 
 ```
 [GIVENNAME_1] [SURNAME_1] works at [COMPANY_1] as a Software Engineer.
+MSc Computer Science — [DATE_1]
 Phone: [TELEPHONENUM_1] | Email: [EMAIL_1]
 ```
 
@@ -136,11 +154,12 @@ It is defined here for documentation purposes only; Member 1 owns its exact impl
 ```
 
 > **Important:** `original_text`, `original_values`, and `mapping` must **never** appear
-> in a cloud request. Schema validation at the cloud boundary rejects these fields.
+> in a cloud request. Schema validation at the cloud boundary rejects these fields, and
+> HTTP 422 error responses must not echo back rejected input values.
 
 ### 4.2 Cloud-authorized data (transmitted only after user approval)
 
-Only the following five fields may be sent to the cloud extraction service.
+Only the following five fields may be sent to `POST /api/v1/extract`.
 
 ```json
 {
@@ -157,14 +176,14 @@ Only the following five fields may be sent to the cloud extraction service.
 | Field | Type | Required | Constraint |
 |---|---|---|---|
 | `schema_version` | string | Yes | Must be exactly `"1.0"` |
-| `document_id` | string | Yes | Non-empty; must not contain original personal values |
+| `document_id` | string | Yes | Non-empty (1–256 chars); must not contain original personal values |
 | `document_type` | string | Yes | One of: `employment_contract`, `invoice`, `cv` |
-| `language` | string | Yes | One of: `fr`, `en` |
-| `anonymized_text` | string | Yes | Non-empty; content already validated locally |
+| `language` | string | Yes | One of: `fr`, `en` (unsupported languages blocked locally before call) |
+| `anonymized_text` | string | Yes | Non-empty (1–200,000 chars); content already validated locally |
 
 **Unknown fields are rejected.** The cloud endpoint uses strict validation
 (`extra = "forbid"`). Sending `original_text`, `source_text`, `original_values`,
-`mapping`, `entities`, or `privacy_mask` will result in HTTP 422.
+`mapping`, `entities`, or `privacy_mask` results in HTTP 422 without echoing input values.
 
 ---
 
@@ -182,7 +201,7 @@ Only the following five fields may be sent to the cloud extraction service.
 }
 ```
 
-### 5.2 English CV
+### 5.2 English CV (with masked graduation year)
 
 ```json
 {
@@ -190,7 +209,7 @@ Only the following five fields may be sent to the cloud extraction service.
   "document_id": "DOC_2026_042",
   "document_type": "cv",
   "language": "en",
-  "anonymized_text": "Name: [GIVENNAME_1] [SURNAME_1]\nEmail: [EMAIL_1]\nPhone: [TELEPHONENUM_1]\nLocation: [CITY_1]\n\nSummary: Experienced software engineer with 5 years in cloud infrastructure."
+  "anonymized_text": "Name: [GIVENNAME_1] [SURNAME_1]\nEmail: [EMAIL_1]\nPhone: [TELEPHONENUM_1]\nLocation: [CITY_1]\n\nCurrent role: Software Engineer\nEducation: MSc Computer Science — [DATE_1]"
 }
 ```
 
@@ -220,11 +239,27 @@ Only the following five fields may be sent to the cloud extraction service.
 
 ---
 
-## 6. Cloud Response
+## 6. Cloud Response Contract (Current `ExtractionResponse`)
 
-> **Note:** The cloud response envelope format is defined by Member 2 (`cloud-ai/`).
-> The following is the current implementation. Changes that affect the local
-> reconstruction logic require Member 1 confirmation before deployment.
+> **Note:** The cloud response envelope is defined by `cloud-ai/app/schemas/response.py`
+> (`ExtractionResponse`) and `shared/schemas/extraction_result.schema.json`.
+> Fields must **not** be renamed or modified without joint Member 1 and Member 2 approval.
+
+### 6.1 Exact Response Envelope Schema
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `document_id` | `string` | Yes | Echoed opaque document identifier (metadata — do NOT reconstruct) |
+| `status` | `Literal["success", "partial", "error"]` | Yes | `"success"` if valid, `"partial"` if pseudonym integrity warnings/violations occurred |
+| `document_type` | `string` | Yes | Document type (`employment_contract`, `invoice`, `cv`) (metadata) |
+| `extracted_fields` | `dict[str, str \| int \| float \| bool \| None]` *(see Q1/Q6 below)* | Yes | **Target object for recursive local reconstruction of JSON values only.** Keys remain unchanged. |
+| `warnings` | `list[string]` | Yes (default `[]`) | Diagnostic/pseudonym warnings (metadata — do NOT reconstruct) |
+| `inference_source` | `Literal["academic_gemini_api", "firebase_ai_on_device", "firebase_ai_in_cloud", "unavailable"] \| None` | No (default `None`) | Inference backend identifier (metadata) |
+
+- **Field containing extracted document values:** `extracted_fields`.
+- **Local reconstruction rule:** Member 1 performs **recursive reconstruction on JSON values inside `extracted_fields` only**, leaving all JSON keys (`employee`, `employer`, `graduation_year`, etc.) and envelope metadata (`document_id`, `status`, `document_type`, `warnings`, `inference_source`) unchanged.
+
+### 6.2 Complete Synthetic Response Example (for Member 1)
 
 ```json
 {
@@ -232,43 +267,58 @@ Only the following five fields may be sent to the cloud extraction service.
   "status": "success",
   "document_type": "employment_contract",
   "extracted_fields": {
+    "document_type": "employment_contract",
     "employee": "[GIVENNAME_1] [SURNAME_1]",
     "employer": "[COMPANY_1]",
     "position": "Développeur Backend",
+    "department": "Ingénierie Cloud",
     "start_date": "[DATE_1]",
+    "end_date": null,
+    "duration_months": null,
+    "contract_type": "CDI",
     "gross_monthly_salary": "[SALARY_1]",
     "currency": "EUR",
-    "contract_type": "CDI"
+    "work_location": "[CITY_1]",
+    "remote_work": true,
+    "trial_period_weeks": 12,
+    "weekly_hours": 35.0,
+    "governing_law": "France"
   },
   "warnings": [],
   "inference_source": "academic_gemini_api"
 }
 ```
 
+> **Known CV Schema Alignment Item (Requires Member 1 Confirmation — Q6):**  
+> `CVExtraction` produces `skills: list[str]` and `languages: list[str]` inside `extracted_fields`,
+> whereas the current `ExtractionResponse` (`cloud-ai/app/schemas/response.py`) and
+> `shared/schemas/extraction_result.schema.json` declare `extracted_fields` values as
+> `str | int | float | bool | None` only (without `list[str]`). Widening `extracted_fields`
+> to support `list[str]` (consistent with recursive JSON value reconstruction) requires joint approval.
+
 ---
 
 ## 7. Privacy Guarantees and Limitations
 
-- Schema validation at the cloud boundary prevents accidental transmission of known forbidden fields.
+- Schema validation at the cloud boundary prevents accidental transmission of known forbidden fields (`extra = "forbid"`).
+- HTTP 422 validation error responses strip raw `input` values and do not log payload values.
 - Schema validation **does not prove** the absence of all sensitive data within `anonymized_text`. NER systems and manual review can miss entities.
 - Document identifiers (`document_id`) must not contain original personal values.
-- The cloud service never logs the full document text. Only type, ID, and size are logged.
+- The cloud service never logs the full document text or API keys. Only document type, ID, and operational metadata are logged.
 - The local mapping table is never serialized or transmitted.
+- The legacy Phase-2 endpoint (`POST /api/v1/extract/legacy`) is gated to non-production environments only.
 
 ---
 
 ## 8. Decisions Requiring Member 1 Confirmation
 
-The following questions require Member 1 input before implementation. Cloud AI continues
-with independent tasks in the meantime.
-
-| # | Question |
-|---|---|
-| Q1 | What fields does the local reconstruction logic read from the cloud response `extracted_fields`? This determines whether renaming response fields is breaking. |
-| Q2 | How are overlapping entity spans resolved (e.g. `[GIVENNAME_1] [SURNAME_1]` vs. a single `[PERSON_1]` token from an older format)? |
-| Q3 | What is the collision handling strategy when two different original values map to the same category and index across documents? |
-| Q4 | How should the cloud service respond when `language` is `fr` but the document appears to be in another language? |
-| Q5 | Are there additional sensitive entity categories planned beyond the current 22 for the final benchmark? |
+| # | Question | Status / Notes |
+|---|---|---|
+| Q1 | Should `ExtractionResponse.extracted_fields` (and `shared/schemas/extraction_result.schema.json`) be widened to accept `list[str]` (or recursive JSON values) so `CVExtraction` (`skills`, `languages`) can pass HTTP response validation without a Pydantic error? | **Open — blocking full HTTP CV response serialization** |
+| Q2 | Exact NER vs. rule overlap resolution priority order inside `local-ai/` (approved to be resolved locally before pseudonymization, priority owned by Member 1). | Local-only (info only) |
+| Q3 | Exact collision-avoidance counter strategy when `[CATEGORY_N]` already exists literally in source text. | Local-only (info only) |
+| Q4 | Expected cloud behavior if a request claims `language="fr"` or `"en"` after local language check, e.g., bilingual/mixed snippets inside a document. | Open |
+| Q5 | Are any additional sensitive entity categories planned beyond the approved 22 for the 60-document benchmark? | Confirmed 22 for V1 |
 
 ---
 
@@ -278,4 +328,5 @@ with independent tasks in the meantime.
 |---|---|---|
 | 0.1 | Pre-Phase-2 | Informal, no shared document |
 | 0.9 | Phase 2 completion | Old `PERSON_001` format, `privacy_review` field |
-| **1.0** | **2026-11-25** | **V1 bracket format `[CATEGORY_INDEX]`, 22 categories, strict 5-field request** |
+| 1.0 | 2026-11-25 | V1 bracket format `[CATEGORY_INDEX]`, 22 categories, strict 5-field request |
+| **1.0.1** | **2026-11-25** | **Added Phase 3.3.1 hybrid decisions (recursive value-only reconstruction, span merging, collision avoidance, masked graduation_year, 4-digit rule, local language block) and exact response contract** |
