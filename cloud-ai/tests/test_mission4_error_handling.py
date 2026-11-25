@@ -166,7 +166,7 @@ class TestGeminiServiceExtractErrors:
 
     def _make_service(self) -> GeminiService:
         settings = Settings(gemini_api_key="fake-key", gemini_model="fake-model")
-        svc = GeminiService(settings)
+        svc = GeminiService(settings, sleep_fn=lambda _: None)
         return svc
 
     def _mock_client_response(self, svc: GeminiService, text: str | None):
