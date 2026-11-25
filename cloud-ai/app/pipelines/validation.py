@@ -172,6 +172,7 @@ _FIELD_PREFIX_RULES: dict[str, frozenset[str]] = {
     "end_date": frozenset({"DATE"}),
     "issue_date": frozenset({"DATE"}),
     "due_date": frozenset({"DATE"}),
+    "graduation_year": frozenset({"DATE"}),
     # Location
     "work_location": frozenset({"CITY", "STREET", "ZIPCODE", "LOC", "LOCATION"}),
     "location": frozenset({"CITY", "STREET", "ZIPCODE", "LOC", "LOCATION"}),
