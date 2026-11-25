@@ -189,25 +189,134 @@ class TestResponseContractVerification:
         assert body["extracted_fields"]["employee"] == "[GIVENNAME_1] [SURNAME_1]"
         assert body["extracted_fields"]["start_date"] == "[DATE_1]"
 
-    def test_extraction_response_current_scalar_restriction_on_cv_lists(self) -> None:
-        """Documents current contract gap: CVExtraction has list[str] fields
-        ('skills', 'languages') whereas ExtractionResponse currently restricts
-        extracted_fields values to scalar types (str | int | float | bool | None).
+    def test_cv_response_with_lists_and_nested_json_serializes_via_v1_endpoint(
+        self, hybrid_fixtures: dict[str, Any]
+    ) -> None:
+        """Regression test verifying ExtractionResponse supports recursive JSON values
+        (skills/languages lists, nested dicts, placeholders in nested lists, nulls)
+        and passes HTTP POST /api/v1/extract as well as shared JSON Schema validation.
         """
-        cv = CVExtraction(
-            candidate="[GIVENNAME_1] [SURNAME_1]",
-            skills=["Python"],
-            languages=["English"],
-            graduation_year="[DATE_1]",
+        import jsonschema
+
+        from app.api.routes.extraction import get_gemini_service, get_settings
+        from app.main import app
+
+        fx = hybrid_fixtures["en_cv_masked_graduation_year_v1"]
+        expected_cv = CVExtraction.model_validate(
+            fx["cloud_boundary"]["expected_cloud_extraction"]
         )
+        mock_svc = _mock_svc(expected_cv)
+
+        app.dependency_overrides[get_settings] = lambda: _fake_settings()
+        app.dependency_overrides[get_gemini_service] = lambda: mock_svc
+        try:
+            client = TestClient(app, raise_server_exceptions=False)
+            resp = client.post("/api/v1/extract", json=fx["cloud_boundary"]["v1_request"])
+        finally:
+            app.dependency_overrides.pop(get_settings, None)
+            app.dependency_overrides.pop(get_gemini_service, None)
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["document_id"] == "HYBRID_DEV_EN_CV_001"
+        assert body["status"] == "success"
+        assert body["document_type"] == "cv"
+        assert body["warnings"] == []
+        assert body["inference_source"] == "academic_gemini_api"
+        assert body["extracted_fields"]["skills"] == ["Python", "FastAPI", "PostgreSQL"]
+        assert body["extracted_fields"]["languages"] == ["English (native)", "French (B1)"]
+        assert body["extracted_fields"]["graduation_year"] == "[DATE_1]"
+
+        ExtractionResponse.model_validate(body)
+
+        shared_schema_path = (
+            Path(__file__).resolve().parents[2]
+            / "shared"
+            / "schemas"
+            / "extraction_result.schema.json"
+        )
+        shared_schema = json.loads(shared_schema_path.read_text(encoding="utf-8"))
+        jsonschema.validate(body, shared_schema)
+
+    def test_extraction_response_supports_nested_objects_placeholders_nulls_and_scalars(
+        self,
+    ) -> None:
+        import jsonschema
+
+        shared_schema_path = (
+            Path(__file__).resolve().parents[2]
+            / "shared"
+            / "schemas"
+            / "extraction_result.schema.json"
+        )
+        shared_schema = json.loads(shared_schema_path.read_text(encoding="utf-8"))
+
+        # Recursive nested dicts, lists with placeholders, nulls, ints, floats, bools
+        nested_payload = {
+            "document_id": "DOC_NESTED_001",
+            "status": "partial",
+            "document_type": "cv",
+            "extracted_fields": {
+                "candidate": "[GIVENNAME_1] [SURNAME_1]",
+                "skills": ["Python", "[DATE_2]"],
+                "languages": ["French", "English"],
+                "metadata_nested": {
+                    "city": "[CITY_1]",
+                    "years": [2020, 2021.5],
+                    "verified": True,
+                    "notes": None,
+                },
+                "optional_field": None,
+            },
+            "warnings": ["Example warning"],
+            "inference_source": "academic_gemini_api",
+        }
+        model = ExtractionResponse.model_validate(nested_payload)
+        assert model.document_id == "DOC_NESTED_001"
+        assert model.status == "partial"
+        assert model.warnings == ["Example warning"]
+        assert model.inference_source == "academic_gemini_api"
+        assert model.extracted_fields["metadata_nested"]["city"] == "[CITY_1]"  # type: ignore[index]
+        jsonschema.validate(model.model_dump(), shared_schema)
+
+        # Historical scalar-only compatibility
+        scalar_payload = {
+            "document_id": "doc_001",
+            "status": "success",
+            "document_type": "employment_contract",
+            "extracted_fields": {
+                "employee": "PERSON_001",
+                "remote_work": True,
+                "weekly_hours": 40.0,
+                "trial_period_weeks": 8,
+                "end_date": None,
+            },
+            "warnings": [],
+            "inference_source": "academic_gemini_api",
+        }
+        ExtractionResponse.model_validate(scalar_payload)
+        jsonschema.validate(scalar_payload, shared_schema)
+
+    def test_extraction_response_rejects_arbitrary_non_json_objects(self) -> None:
+        class CustomObj:
+            pass
+
         with pytest.raises(ValidationError):
             ExtractionResponse(
-                document_id="CV_1",
+                document_id="DOC_BAD",
                 status="success",
                 document_type="cv",
-                extracted_fields=cv.model_dump(),
+                extracted_fields={"bad_set": {1, 2, 3}},  # type: ignore[dict-item]
                 warnings=[],
-                inference_source="academic_gemini_api",
+            )
+
+        with pytest.raises(ValidationError):
+            ExtractionResponse(
+                document_id="DOC_BAD_2",
+                status="success",
+                document_type="cv",
+                extracted_fields={"custom": CustomObj()},  # type: ignore[dict-item]
+                warnings=[],
             )
 
 
