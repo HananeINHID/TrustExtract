@@ -1,7 +1,7 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app import __version__
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.schemas.response import HealthResponse
 
 router = APIRouter()
@@ -17,8 +17,7 @@ def root() -> dict[str, str]:
 
 
 @router.get("/health", response_model=HealthResponse, tags=["meta"])
-def health() -> HealthResponse:
-    settings = get_settings()
+def health(settings: Settings = Depends(get_settings)) -> HealthResponse:
     return HealthResponse(
         status="ok",
         service="TrustExtract Cloud AI API",
