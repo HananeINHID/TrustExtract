@@ -57,9 +57,14 @@ ExecutionMode = Literal["dry_run", "mock", "live"]
 
 _CLOUD_AI_ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_DATASETS_DIR = _CLOUD_AI_ROOT / "datasets" / "synthetic"
+_EVALUATION_DATASETS_DIR = _CLOUD_AI_ROOT / "datasets" / "evaluation"
 _PROMPTS_DIR = _CLOUD_AI_ROOT / "app" / "prompts"
 
-AVAILABLE_DATASETS: tuple[str, ...] = ("employment_contracts", "smoke_bilingual")
+AVAILABLE_DATASETS: tuple[str, ...] = (
+    "employment_contracts",
+    "smoke_bilingual",
+    "evaluation_v1_bilingual",
+)
 
 
 @dataclass(frozen=True)
@@ -172,6 +177,53 @@ def load_benchmark_dataset(
             )
         return docs
 
+    if dataset_name == "evaluation_v1_bilingual":
+        # 60-document held-out bilingual benchmark (Mission 2).
+        # Ground truth (expected) is pending Mission 3: each document loads with
+        # an empty expected dict so the runner can validate, dry-run, and build
+        # V1 requests today without fabricating scores.
+        eval_dir = _EVALUATION_DATASETS_DIR
+        manifest_path = eval_dir / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        file_order = [
+            "employment_contracts_fr.json",
+            "employment_contracts_en.json",
+            "invoices_fr.json",
+            "invoices_en.json",
+            "cvs_fr.json",
+            "cvs_en.json",
+        ]
+        docs = []
+        for fname in file_order:
+            fpath = eval_dir / fname
+            file_hash = _sha256_file(fpath)
+            # Verify SHA-256 against manifest to detect accidental corruption.
+            expected_hash = manifest["files"][fname]["sha256"]
+            if file_hash != expected_hash:
+                raise ValueError(
+                    f"SHA-256 mismatch for '{fname}': "
+                    f"manifest={expected_hash!r}, actual={file_hash!r}. "
+                    "Dataset may be corrupted; re-run manifest recalculation."
+                )
+            items = json.loads(fpath.read_text(encoding="utf-8"))
+            for item in items:
+                # Map sample_id → document_id.
+                # Strip difficulty, dataset_version — never sent to Gemini.
+                docs.append(
+                    BenchmarkDocument(
+                        dataset_name="evaluation_v1_bilingual",
+                        dataset_version="v1",
+                        dataset_role="held_out_benchmark",
+                        document_id=str(item["sample_id"]),
+                        document_type=str(item["document_type"]),
+                        language=str(item["language"]),
+                        input_text=str(item["anonymized_text"]),
+                        expected={},  # Ground truth pending Mission 3.
+                        dataset_sha256=file_hash,
+                    )
+                )
+        return docs
+
     raise ValueError(
         f"Unknown benchmark dataset '{dataset_name}'. "
         f"Supported: {', '.join(AVAILABLE_DATASETS)}."
@@ -212,6 +264,16 @@ def validate_datasets(
 
 def _default_mock_predictor(doc: BenchmarkDocument, _repetition: int) -> MockPrediction:
     """Default deterministic mock returning a clean schema-shaped copy of expected."""
+    if not doc.expected:
+        # No ground truth yet (e.g. evaluation_v1_bilingual before Mission 3).
+        # Return an error so the runner records it cleanly rather than crashing.
+        return MockPrediction(
+            predicted=None,
+            error=GeminiSchemaValidationError(
+                "No ground truth available for mock prediction; "
+                "run Mission 3 to generate expected values."
+            ),
+        )
     schema_cls, _ = _DOCUMENT_TYPE_REGISTRY[doc.document_type]
     # Adapt smoke_bilingual *_contains keys into list fields when validating schema
     adapted: dict[str, Any] = {}
@@ -346,11 +408,16 @@ class BenchmarkRunner:
                         (k[: -len("_contains")] if k.endswith("_contains") else k): v
                         for k, v in doc.expected.items()
                     }
-                    schema_ok = True
-                    try:
-                        schema_cls.model_validate(adapted)
-                    except Exception:
-                        schema_ok = False
+                    # Skip expected-schema validation when ground truth is absent
+                    # (empty expected dict means Mission 3 has not run yet).
+                    if not adapted:
+                        schema_ok = True  # No ground truth to validate — not an error.
+                    else:
+                        schema_ok = True
+                        try:
+                            schema_cls.model_validate(adapted)
+                        except Exception:
+                            schema_ok = False
 
                     dry_run_checks.append(
                         {
