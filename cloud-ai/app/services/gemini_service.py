@@ -19,13 +19,16 @@ import logging
 import random
 import time
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from app.config import Settings
+from app.services.gemini_rate_limit import GeminiRateLimiter, is_daily_quota_error, retry_after_seconds
 from app.utils.exceptions import (
     GeminiAuthenticationError,
+    GeminiDailyQuotaExceededError,
     GeminiEmptyResponseError,
     GeminiInvalidJSONError,
     GeminiNotConfiguredError,
@@ -235,8 +238,10 @@ class GeminiExtractionResult:
         raw_json: str,
         attempts: int = 1,
         parsed_json: Any = None,
+        rate_limit_wait_ms: float = 0.0,
     ) -> None:
         self.parsed_json = parsed_json
+        self.rate_limit_wait_ms = rate_limit_wait_ms
         self.data = data
         self.inference_time_ms = inference_time_ms
         self.raw_json = raw_json
@@ -274,6 +279,7 @@ class GeminiService:
         sleep_fn: Callable[[float], None] | None = None,
         clock_fn: Callable[[], float] | None = None,
         random_fn: Callable[[], float] | None = None,
+        rate_limiter: GeminiRateLimiter | None = None,
     ) -> None:
         self._settings = settings
         self._client: Any = None  # google.genai.Client, typed as Any to avoid hard import
@@ -281,6 +287,7 @@ class GeminiService:
         self._sleep_fn = sleep_fn or time.sleep
         self._clock_fn = clock_fn or time.monotonic
         self._random_fn = random_fn or random.random
+        self._rate_limiter = rate_limiter
 
     # ------------------------------------------------------------------
     # Configuration helpers
@@ -357,7 +364,10 @@ class GeminiService:
 
         rc = self._retry_config
         start_time = self._clock_fn()
-        deadline = start_time + rc.max_total_duration_seconds
+        pacing_seconds = 0.0
+
+        def inference_elapsed() -> float:
+            return max(0.0, self._clock_fn() - start_time - pacing_seconds)
 
         def record_failure(
             error: TrustExtractError, elapsed_ms: float, *,
@@ -365,6 +375,7 @@ class GeminiService:
         ) -> TrustExtractError:
             error.inference_attempts = attempts_made
             error.inference_time_ms = elapsed_ms
+            error.rate_limit_wait_ms = pacing_seconds * 1000
             error.raw_model_text = raw_text
             error.parsed_json = parsed_json
             return error
@@ -379,16 +390,35 @@ class GeminiService:
         attempts_made = 0
 
         for attempt in range(1, rc.max_attempts + 1):
-            attempts_made = attempt
+            limiter = self._rate_limiter
+            retry_after = None
+            slot = limiter.request_slot() if limiter else nullcontext(0.0)
             try:
-                response = client.models.generate_content(
-                    model=self._settings.gemini_model,
-                    contents=prompt,
-                    config=config,
-                )
+                with slot as paced_wait:
+                    pacing_seconds += paced_wait
+                    attempts_made = attempt
+                    try:
+                        response = client.models.generate_content(
+                            model=self._settings.gemini_model,
+                            contents=prompt,
+                            config=config,
+                        )
+                    except Exception as exc:
+                        code, status = _extract_structured_error_info(exc)
+                        if code == 429 or status == "RESOURCE_EXHAUSTED":
+                            if is_daily_quota_error(exc):
+                                if limiter:
+                                    limiter.stop_for_daily_quota()
+                                raise GeminiDailyQuotaExceededError() from None
+                            retry_after = retry_after_seconds(exc)
+                            if limiter and retry_after is not None:
+                                limiter.defer(retry_after)
+                        raise
                 break
+            except GeminiDailyQuotaExceededError as exc:
+                raise record_failure(exc, inference_elapsed() * 1000) from None
             except Exception as exc:
-                elapsed_ms = (self._clock_fn() - start_time) * 1000
+                elapsed_ms = inference_elapsed() * 1000
                 retryable = is_retryable_exception(exc, rc)
                 code, status = _extract_structured_error_info(exc)
 
@@ -396,7 +426,9 @@ class GeminiService:
                     raise_mapped_error(exc, elapsed_ms)
 
                 delay = rc.compute_delay(attempt, self._random_fn)
-                remaining = deadline - self._clock_fn()
+                if not limiter and retry_after is not None:
+                    delay = max(delay, retry_after)
+                remaining = rc.max_total_duration_seconds - inference_elapsed()
 
                 if remaining <= 0 or delay > remaining:
                     logger.warning(
@@ -425,7 +457,7 @@ class GeminiService:
                 if delay > 0:
                     self._sleep_fn(delay)
 
-        inference_time_ms = (self._clock_fn() - start_time) * 1000
+        inference_time_ms = inference_elapsed() * 1000
 
         # --- Empty response guard (never retried) ---
         raw_json: str | None = getattr(response, "text", None)
@@ -467,6 +499,7 @@ class GeminiService:
             raw_json=raw_json,
             attempts=attempts_made,
             parsed_json=parsed_json,
+            rate_limit_wait_ms=pacing_seconds * 1000,
         )
 
     # ------------------------------------------------------------------
