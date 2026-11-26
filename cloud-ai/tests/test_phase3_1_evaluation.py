@@ -466,3 +466,155 @@ class TestBenchmarkRunnerAndExporters:
         assert out_json.exists() and out_csv.exists()
         assert benchmark_cli_main(["mock", "--limit", "2"]) == 0
         assert benchmark_cli_main(["live"]) == 2
+
+
+# ---------------------------------------------------------------------------
+# V1 compatibility & nested JSON regression tests (Audit Mission 1)
+# ---------------------------------------------------------------------------
+
+
+class TestV1AndNestedJsonCompatibility:
+    def test_all_22_v1_categories_and_masked_dates_amounts_preserved(self) -> None:
+        from app.pipelines.validation import V1_CATEGORIES
+
+        assert len(V1_CATEGORIES) == 22
+        tokens = [f"[{cat}_1]" for cat in sorted(V1_CATEGORIES)]
+        source_text = " ".join(tokens)
+
+        expected = {
+            "employee": "[GIVENNAME_1] [SURNAME_1]",
+            "employer": "[COMPANY_1]",
+            "start_date": "[DATE_1]",
+            "gross_monthly_salary": "[SALARY_1]",
+            "total_amount_excl_tax": "[AMOUNT_1]",
+            "graduation_year": "[DATE_1]",
+            "all_tokens": tokens,
+        }
+        predicted = {
+            "employee": "  [GIVENNAME_1]   [SURNAME_1] ",
+            "employer": "[COMPANY_1]",
+            "start_date": "[DATE_1]",
+            "gross_monthly_salary": "[SALARY_1]",
+            "total_amount_excl_tax": "[AMOUNT_1]",
+            "graduation_year": "[DATE_1]",
+            "all_tokens": list(reversed(tokens)),
+        }
+        res = evaluate_document(
+            document_id="v1_all_22",
+            document_type="cv",
+            language="fr",
+            expected=expected,
+            predicted=predicted,
+            source_text=source_text,
+        )
+        assert res.exact_match is True
+        assert res.pseudonym_valid is True
+        assert res.pseudonym_recall == pytest.approx(1.0)
+
+    def test_contains_rules_support_nested_dicts_lists_and_language_qualifiers(self) -> None:
+        res = evaluate_document(
+            document_id="cv_contains_nested",
+            document_type="cv",
+            language="fr",
+            expected={
+                "candidate": "[GIVENNAME_1] [SURNAME_1]",
+                "skills_contains": ["Python", "SQL"],
+                "languages_contains": ["Français", "Anglais"],
+                "experiences_contains": [{"company": "[COMPANY_1]", "tags": ["Cloud", "API"]}],
+            },
+            predicted={
+                "candidate": "[GIVENNAME_1] [SURNAME_1]",
+                "skills": ["Python", "SQL", "Docker"],
+                "languages": ["Français (natif)", "Anglais (C1)"],
+                "experiences": [
+                    {"tags": ["api", "cloud"], "company": "[COMPANY_1]"},
+                    {"tags": ["ML"], "company": "[COMPANY_2]"},
+                ],
+            },
+            source_text="[GIVENNAME_1] [SURNAME_1] [COMPANY_1] [COMPANY_2]",
+        )
+        assert res.exact_match is True
+        assert res.tp == 4
+
+        # Ensure partial word prefix like "Java" does NOT falsely match "JavaScript"
+        mismatch = evaluate_document(
+            document_id="cv_contains_mismatch",
+            document_type="cv",
+            language="en",
+            expected={"skills_contains": ["Java"]},
+            predicted={"skills": ["JavaScript"]},
+            source_text="JavaScript",
+        )
+        assert mismatch.exact_match is False
+        assert (mismatch.fp, mismatch.fn) == (1, 1)
+
+    def test_nested_dict_vs_null_does_not_inflate_correct_null(self) -> None:
+        from evaluation.metrics import field_accuracy
+
+        res_missing_obj = evaluate_document(
+            document_id="nested_null_1",
+            document_type="cv",
+            language="en",
+            expected={"candidate": "[GIVENNAME_1]", "address": {"city": "[CITY_1]", "zipcode": "[ZIPCODE_1]"}},
+            predicted={"candidate": "[GIVENNAME_1]", "address": None},
+            source_text="[GIVENNAME_1] [CITY_1] [ZIPCODE_1]",
+        )
+        assert res_missing_obj.correct_null_count == 0
+        assert (res_missing_obj.tp, res_missing_obj.fn) == (1, 2)
+        assert res_missing_obj.field_accuracy == pytest.approx(1 / 3)
+
+        res_spurious_obj = evaluate_document(
+            document_id="nested_null_2",
+            document_type="cv",
+            language="en",
+            expected={"candidate": "[GIVENNAME_1]", "address": None},
+            predicted={"candidate": "[GIVENNAME_1]", "address": {"city": "[CITY_1]"}},
+            source_text="[GIVENNAME_1] [CITY_1]",
+        )
+        assert res_spurious_obj.correct_null_count == 0
+        assert (res_spurious_obj.tp, res_spurious_obj.fp) == (1, 1)
+        assert field_accuracy(
+            {"candidate": "[GIVENNAME_1]", "address": None},
+            {"candidate": "[GIVENNAME_1]", "address": {"city": "[CITY_1]"}},
+        ) == pytest.approx(0.5)
+
+    def test_live_runner_uses_injected_gemini_service_internal_settings_offline(self) -> None:
+        from unittest.mock import MagicMock
+
+        from app.config import Settings
+        from app.schemas.documents import EmploymentContractExtraction
+        from app.services.gemini_service import GeminiExtractionResult, GeminiService
+
+        settings = Settings(gemini_api_key="FAKE_KEY", gemini_model="gemini-3.5-flash-lite")
+        svc = GeminiService(settings)
+        mock_extract = MagicMock(
+            return_value=GeminiExtractionResult(
+                data=EmploymentContractExtraction(
+                    employee="[GIVENNAME_1] [SURNAME_1]",
+                    employer="[COMPANY_1]",
+                    position="Développeur Backend",
+                    start_date="[DATE_1]",
+                    gross_monthly_salary="[SALARY_1]",
+                    currency="EUR",
+                    contract_type="CDI",
+                    work_location="[CITY_1]",
+                    trial_period_weeks=13,
+                    weekly_hours=35.0,
+                ),
+                inference_time_ms=10.0,
+                raw_json="{}",
+                attempts=1,
+            )
+        )
+        svc.extract = mock_extract  # type: ignore[method-assign]
+
+        cfg = BenchmarkConfig(
+            mode="live",
+            datasets=("smoke_bilingual",),
+            document_ids=("SMOKE_FR_CONTRACT_001",),
+            allow_live=True,
+        )
+        report = BenchmarkRunner(cfg, gemini_service=svc).run()
+        assert report.run_metadata["model_id"] == "gemini-3.5-flash-lite"
+        assert report.aggregate_metrics.document_count == 1
+        assert report.aggregate_metrics.micro_f1 == pytest.approx(1.0)
