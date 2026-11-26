@@ -1,29 +1,25 @@
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,300;1,9..144,400&family=Manrope:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,200;0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,200;1,9..144,300;1,9..144,400&family=Manrope:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap");
 @import "tailwindcss";
 
-/* ─── Design Tokens ───────────────────────────────────────────── */
+/* ─── Design Tokens ───────────────────────────────────────── */
 @theme {
-  /* Brand palette — "The Secret Archive" */
-  --color-ivory:      #F4F0E6;
-  --color-paper:      #FFFEF8;
-  --color-ink:        #20201E;
-  --color-burgundy:   #842D42;
-  --color-sage:       #C3C9AA;
-  --color-sand:       #D8CDBD;
-  --color-muted:      #66645F;
-  --color-border:     #E2DDD4;
-  --color-burgundy-light: #F5EEF0;
+  --color-ivory:         #F4F0E6;
+  --color-paper:         #FFFEF8;
+  --color-ink:           #20201E;
+  --color-burgundy:      #842D42;
+  --color-sage:          #C3C9AA;
+  --color-sand:          #D8CDBD;
+  --color-muted:         #66645F;
+  --color-border:        #E2DDD4;
+  --color-burgundy-lt:   #F5EEF0;
 
-  /* Typography */
   --font-editorial: "Fraunces", "Georgia", serif;
   --font-interface: "Manrope", "Inter", system-ui, sans-serif;
   --font-mono:      "IBM Plex Mono", "Consolas", monospace;
 }
 
-/* ─── Base Reset ─────────────────────────────────────────────── */
-html, body, #root {
-  min-height: 100%;
-}
+/* ─── Base ─────────────────────────────────────────────────── */
+html, body, #root { min-height: 100%; }
 
 body {
   margin: 0;
@@ -35,65 +31,129 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ─── Selection ──────────────────────────────────────────────── */
-::selection {
-  background: color-mix(in srgb, var(--color-burgundy) 20%, transparent);
-}
+::selection { background: color-mix(in srgb, var(--color-burgundy) 20%, transparent); }
 
-/* ─── Scrollbar (subtle) ─────────────────────────────────────── */
-::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--color-sand); border-radius: 3px; }
 
-/* ─── Utility Classes ────────────────────────────────────────── */
+/* ─── Focus ────────────────────────────────────────────────── */
+*:focus-visible {
+  outline: 2px solid var(--color-burgundy);
+  outline-offset: 2px;
+}
+
+/* ─── Font utilities ───────────────────────────────────────── */
 .font-editorial { font-family: var(--font-editorial); }
 .font-interface { font-family: var(--font-interface); }
 .font-mono      { font-family: var(--font-mono); }
 
-/* Category badge tones */
-.badge-ner   { background: color-mix(in srgb, var(--color-burgundy) 12%, var(--color-paper)); color: var(--color-burgundy); border-color: color-mix(in srgb, var(--color-burgundy) 25%, transparent); }
+/* ─── Badge tones ──────────────────────────────────────────── */
+.badge-ner   { background: color-mix(in srgb, var(--color-burgundy) 10%, var(--color-paper)); color: var(--color-burgundy); border-color: color-mix(in srgb, var(--color-burgundy) 25%, transparent); }
 .badge-rule  { background: color-mix(in srgb, var(--color-sage) 30%, var(--color-paper)); color: #3D4A2A; border-color: color-mix(in srgb, var(--color-sage) 60%, transparent); }
 .badge-local { background: color-mix(in srgb, var(--color-sage) 25%, var(--color-paper)); color: #3D4A2A; border-color: var(--color-sage); }
 .badge-cloud { background: color-mix(in srgb, var(--color-burgundy) 10%, var(--color-paper)); color: var(--color-burgundy); border-color: color-mix(in srgb, var(--color-burgundy) 30%, transparent); }
 .badge-demo  { background: var(--color-ivory); color: var(--color-muted); border-color: var(--color-sand); }
 
-/* Placeholder token highlight */
+/* ─── Placeholder token ────────────────────────────────────── */
 .placeholder-token {
   font-family: var(--font-mono);
   font-size: 0.8em;
-  background: color-mix(in srgb, var(--color-burgundy) 12%, var(--color-paper));
+  background: color-mix(in srgb, var(--color-burgundy) 10%, var(--color-paper));
   color: var(--color-burgundy);
   border: 1px solid color-mix(in srgb, var(--color-burgundy) 25%, transparent);
-  border-radius: 3px;
+  border-radius: 2px;
   padding: 0 4px;
 }
 
-/* Smooth focus rings */
-*:focus-visible {
-  outline: 2px solid var(--color-burgundy);
-  outline-offset: 2px;
-  border-radius: 2px;
+/* ─── Ticker ───────────────────────────────────────────────── */
+@keyframes ticker-scroll {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
 }
 
-/* Stage animation */
+.ticker-track {
+  animation: ticker-scroll 40s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+}
+
+/* ─── Stage enter animation ────────────────────────────────── */
 @keyframes stage-enter {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.stage-enter { animation: stage-enter 0.35s ease both; }
+.stage-enter { animation: stage-enter 0.3s ease both; }
 
+@media (prefers-reduced-motion: reduce) {
+  .stage-enter { animation: none; }
+}
+
+/* ─── Pulse dot ────────────────────────────────────────────── */
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
-  50%       { opacity: 0.3; }
+  50%       { opacity: 0.25; }
 }
-.pulse-dot { animation: pulse-dot 1.4s ease infinite; }
+.pulse-dot { animation: pulse-dot 1.6s ease infinite; }
 
+/* ─── Shimmer ──────────────────────────────────────────────── */
 @keyframes shimmer {
   0%   { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  100% { background-position:  200% 0; }
 }
 .shimmer {
   background: linear-gradient(90deg, var(--color-ivory) 25%, var(--color-sand) 50%, var(--color-ivory) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
+}
+
+/* ─── Hero text gradient underline ────────────────────────── */
+.headline-underline {
+  position: relative;
+  display: inline;
+}
+.headline-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 2px;
+  background: var(--color-burgundy);
+}
+
+/* ─── Document hover lift ──────────────────────────────────── */
+.doc-lift {
+  transition: transform 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+              box-shadow 0.35s ease;
+}
+.doc-lift:hover {
+  transform: translateY(-6px) rotate(-0.5deg);
+  box-shadow: 4px 16px 40px rgba(32, 32, 30, 0.18);
+}
+
+/* ─── Section numbers (decorative) ────────────────────────── */
+.section-number {
+  font-family: var(--font-editorial);
+  font-size: clamp(80px, 12vw, 160px);
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  opacity: 0.06;
+  position: absolute;
+  top: -0.15em;
+  right: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ─── Spin ─────────────────────────────────────────────────── */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.animate-spin {
+  animation: spin 1s linear infinite;
 }
