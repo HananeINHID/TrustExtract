@@ -1,0 +1,1162 @@
+{
+  "EVAL_FR_CONTRACT_001": {
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "analyste de données",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "Contrat à durée indéterminée",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 35.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_FR_CONTRACT_002": {
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "assistante administrative",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": "[DATE_2]",
+      "duration_months": null,
+      "contract_type": "CDD",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 24.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_FR_CONTRACT_003": {
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "technicien réseau",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "CDI",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 39.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_FR_CONTRACT_004": {
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "graphiste",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "CDI",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 20.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_FR_CONTRACT_005": {
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "gestionnaire de stock",
+      "department": "service logistique",
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": null,
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 35.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_FR_CONTRACT_006": {
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "développeur web",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": "[DATE_2]",
+      "duration_months": null,
+      "contract_type": "contrat à durée déterminée",
+      "gross_monthly_salary": "[SALARY_2]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 35.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_FR_CONTRACT_007": {
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "chargé d’études",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "à durée indéterminée",
+      "gross_monthly_salary": null,
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": true,
+      "trial_period_weeks": null,
+      "weekly_hours": 37.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_FR_CONTRACT_008": {
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "comptable",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "CDI",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 35.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_FR_CONTRACT_009": {
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "difficult",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "ingénieure qualité",
+      "department": null,
+      "start_date": null,
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": null,
+      "gross_monthly_salary": null,
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": null,
+      "governing_law": null
+    }
+  },
+  "EVAL_FR_CONTRACT_010": {
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "difficult",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "responsable achats",
+      "department": null,
+      "start_date": "[DATE_2]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "à durée indéterminée",
+      "gross_monthly_salary": "[SALARY_2]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": null,
+      "governing_law": null
+    }
+  },
+  "EVAL_EN_CONTRACT_001": {
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "software tester",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "permanent",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 40.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_EN_CONTRACT_002": {
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "library assistant",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": "[DATE_2]",
+      "duration_months": null,
+      "contract_type": "Fixed-term",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 18.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_EN_CONTRACT_003": {
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "laboratory technician",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "permanent",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 37.5,
+      "governing_law": null
+    }
+  },
+  "EVAL_EN_CONTRACT_004": {
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "customer support specialist",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "permanent",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 25.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_EN_CONTRACT_005": {
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "warehouse coordinator",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": null,
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 40.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_EN_CONTRACT_006": {
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "horticultural assistant",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": "[DATE_2]",
+      "duration_months": null,
+      "contract_type": "seasonal",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 32.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_EN_CONTRACT_007": {
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "product designer",
+      "department": null,
+      "start_date": "[DATE_2]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "permanent",
+      "gross_monthly_salary": "[SALARY_1]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": true,
+      "trial_period_weeks": null,
+      "weekly_hours": null,
+      "governing_law": null
+    }
+  },
+  "EVAL_EN_CONTRACT_008": {
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "payroll officer",
+      "department": null,
+      "start_date": "[DATE_1]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "permanent",
+      "gross_monthly_salary": "[SALARY_2]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": 36.0,
+      "governing_law": null
+    }
+  },
+  "EVAL_EN_CONTRACT_009": {
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "difficult",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "research assistant",
+      "department": null,
+      "start_date": null,
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": null,
+      "gross_monthly_salary": null,
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": null,
+      "governing_law": null
+    }
+  },
+  "EVAL_EN_CONTRACT_010": {
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "difficult",
+    "expected": {
+      "employee": "[GIVENNAME_1] [SURNAME_1]",
+      "employer": "[COMPANY_1]",
+      "position": "communications manager",
+      "department": null,
+      "start_date": "[DATE_2]",
+      "end_date": null,
+      "duration_months": null,
+      "contract_type": "permanent",
+      "gross_monthly_salary": "[SALARY_2]",
+      "currency": null,
+      "work_location": "[CITY_1]",
+      "remote_work": null,
+      "trial_period_weeks": null,
+      "weekly_hours": null,
+      "governing_law": null
+    }
+  },
+  "EVAL_FR_INVOICE_001": {
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "invoice_number": "F-26001",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_3]",
+      "tax_rate_percent": 20.0,
+      "currency": "MAD",
+      "service_description": "maintenance informatique",
+      "payment_method": null
+    }
+  },
+  "EVAL_FR_INVOICE_002": {
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "invoice_number": "FA-002",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[GIVENNAME_1] [SURNAME_1]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_3]",
+      "tax_rate_percent": 10.0,
+      "currency": "EUR",
+      "service_description": "3 chaises de bureau",
+      "payment_method": null
+    }
+  },
+  "EVAL_FR_INVOICE_003": {
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "invoice_number": "S-003",
+      "issue_date": "[DATE_1]",
+      "due_date": null,
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_1]",
+      "tax_rate_percent": 0.0,
+      "currency": "CHF",
+      "service_description": "Traduction technique",
+      "payment_method": null
+    }
+  },
+  "EVAL_FR_INVOICE_004": {
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "invoice_number": "V-004",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_3]",
+      "tax_rate_percent": 20.0,
+      "currency": "MAD",
+      "service_description": "fourniture de câbles réseau",
+      "payment_method": null
+    }
+  },
+  "EVAL_FR_INVOICE_005": {
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "invoice_number": "I-005",
+      "issue_date": "[DATE_1]",
+      "due_date": null,
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_3]",
+      "total_amount_incl_tax": "[AMOUNT_5]",
+      "tax_rate_percent": 20.0,
+      "currency": "EUR",
+      "service_description": "installation et formation",
+      "payment_method": null
+    }
+  },
+  "EVAL_FR_INVOICE_006": {
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "invoice_number": "B-006",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_3]",
+      "tax_rate_percent": 20.0,
+      "currency": "MAD",
+      "service_description": "Papeterie et classeurs",
+      "payment_method": null
+    }
+  },
+  "EVAL_FR_INVOICE_007": {
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "invoice_number": "AB-007",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": null,
+      "total_amount_incl_tax": "[AMOUNT_1]",
+      "tax_rate_percent": null,
+      "currency": "EUR",
+      "service_description": "abonnement à un service documentaire",
+      "payment_method": null
+    }
+  },
+  "EVAL_FR_INVOICE_008": {
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "invoice_number": "R-008",
+      "issue_date": "[DATE_1]",
+      "due_date": null,
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_3]",
+      "total_amount_incl_tax": "[AMOUNT_5]",
+      "tax_rate_percent": 5.0,
+      "currency": "CAD",
+      "service_description": "Réparation de matériel",
+      "payment_method": null
+    }
+  },
+  "EVAL_FR_INVOICE_009": {
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "difficult",
+    "expected": {
+      "invoice_number": "C-009",
+      "issue_date": "[DATE_2]",
+      "due_date": null,
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_2]",
+      "total_amount_incl_tax": "[AMOUNT_4]",
+      "tax_rate_percent": 20.0,
+      "currency": "EUR",
+      "service_description": "audit énergétique",
+      "payment_method": null
+    }
+  },
+  "EVAL_FR_INVOICE_010": {
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "difficult",
+    "expected": {
+      "invoice_number": "F-010",
+      "issue_date": null,
+      "due_date": null,
+      "issuer": "[COMPANY_1]",
+      "recipient": "[GIVENNAME_1] [SURNAME_1]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": null,
+      "tax_rate_percent": null,
+      "currency": "MAD",
+      "service_description": "travaux de reliure",
+      "payment_method": null
+    }
+  },
+  "EVAL_EN_INVOICE_001": {
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "invoice_number": "INV-E001",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_3]",
+      "tax_rate_percent": 20.0,
+      "currency": "GBP",
+      "service_description": "website hosting",
+      "payment_method": null
+    }
+  },
+  "EVAL_EN_INVOICE_002": {
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "invoice_number": "E002",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[GIVENNAME_1] [SURNAME_1]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_3]",
+      "tax_rate_percent": 10.0,
+      "currency": "EUR",
+      "service_description": "two desk lamps",
+      "payment_method": null
+    }
+  },
+  "EVAL_EN_INVOICE_003": {
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "invoice_number": "SB-003",
+      "issue_date": "[DATE_1]",
+      "due_date": null,
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_1]",
+      "tax_rate_percent": 0.0,
+      "currency": "USD",
+      "service_description": "proofreading",
+      "payment_method": null
+    }
+  },
+  "EVAL_EN_INVOICE_004": {
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "invoice_number": "E004",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_3]",
+      "tax_rate_percent": 5.0,
+      "currency": "CAD",
+      "service_description": "printer supplies",
+      "payment_method": null
+    }
+  },
+  "EVAL_EN_INVOICE_005": {
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "invoice_number": "TR-005",
+      "issue_date": "[DATE_1]",
+      "due_date": null,
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_3]",
+      "total_amount_incl_tax": "[AMOUNT_5]",
+      "tax_rate_percent": 20.0,
+      "currency": "GBP",
+      "service_description": "training services",
+      "payment_method": null
+    }
+  },
+  "EVAL_EN_INVOICE_006": {
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "invoice_number": "E006",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": "[AMOUNT_3]",
+      "tax_rate_percent": 19.0,
+      "currency": "EUR",
+      "service_description": "packaging materials",
+      "payment_method": null
+    }
+  },
+  "EVAL_EN_INVOICE_007": {
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "invoice_number": "SUB-007",
+      "issue_date": "[DATE_1]",
+      "due_date": "[DATE_2]",
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": null,
+      "total_amount_incl_tax": "[AMOUNT_1]",
+      "tax_rate_percent": null,
+      "currency": "USD",
+      "service_description": "access to digital reference library",
+      "payment_method": null
+    }
+  },
+  "EVAL_EN_INVOICE_008": {
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "invoice_number": "E008",
+      "issue_date": "[DATE_1]",
+      "due_date": null,
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_3]",
+      "total_amount_incl_tax": "[AMOUNT_5]",
+      "tax_rate_percent": 20.0,
+      "currency": "GBP",
+      "service_description": "Equipment servicing",
+      "payment_method": null
+    }
+  },
+  "EVAL_EN_INVOICE_009": {
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "difficult",
+    "expected": {
+      "invoice_number": "REV-009",
+      "issue_date": "[DATE_2]",
+      "due_date": null,
+      "issuer": "[COMPANY_1]",
+      "recipient": "[COMPANY_2]",
+      "total_amount_excl_tax": "[AMOUNT_2]",
+      "total_amount_incl_tax": "[AMOUNT_4]",
+      "tax_rate_percent": 5.0,
+      "currency": "CAD",
+      "service_description": "accessibility review",
+      "payment_method": null
+    }
+  },
+  "EVAL_EN_INVOICE_010": {
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "difficult",
+    "expected": {
+      "invoice_number": "E010",
+      "issue_date": null,
+      "due_date": null,
+      "issuer": "[COMPANY_1]",
+      "recipient": "[GIVENNAME_1] [SURNAME_1]",
+      "total_amount_excl_tax": "[AMOUNT_1]",
+      "total_amount_incl_tax": null,
+      "tax_rate_percent": null,
+      "currency": "EUR",
+      "service_description": "furniture restoration",
+      "payment_method": null
+    }
+  },
+  "EVAL_FR_CV_001": {
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": "[TELEPHONENUM_1]",
+      "location": "[CITY_1]",
+      "current_title": "développeuse junior",
+      "total_experience_years": null,
+      "skills": ["Python", "SQL", "Git"],
+      "languages": ["français", "anglais"],
+      "highest_degree": "licence",
+      "field_of_study": "informatique",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_FR_CV_002": {
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": "[TELEPHONENUM_1]",
+      "location": "[CITY_1]",
+      "current_title": "technicien support",
+      "total_experience_years": null,
+      "skills": ["Linux", "diagnostic réseau", "ticketing"],
+      "languages": ["français"],
+      "highest_degree": "BTS",
+      "field_of_study": "systèmes numériques",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_FR_CV_003": {
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": null,
+      "location": "[CITY_1]",
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["R", "statistiques", "Excel"],
+      "languages": ["français", "anglais"],
+      "highest_degree": null,
+      "field_of_study": null,
+      "graduation_year": null
+    }
+  },
+  "EVAL_FR_CV_004": {
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "easy",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": "[TELEPHONENUM_1]",
+      "location": null,
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["comptabilité", "Excel", "facturation"],
+      "languages": ["français", "anglais"],
+      "highest_degree": "licence",
+      "field_of_study": "gestion",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_FR_CV_005": {
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": null,
+      "location": "[CITY_1]",
+      "current_title": "ingénieur méthodes",
+      "total_experience_years": null,
+      "skills": ["optimisation des processus", "Lean", "Power BI"],
+      "languages": ["français", "anglais"],
+      "highest_degree": "master",
+      "field_of_study": "génie industriel",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_FR_CV_006": {
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": null,
+      "location": "[CITY_1]",
+      "current_title": "graphiste",
+      "total_experience_years": null,
+      "skills": ["Figma", "Illustrator", "typographie"],
+      "languages": ["français", "anglais"],
+      "highest_degree": "diplôme",
+      "field_of_study": "design graphique",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_FR_CV_007": {
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": null,
+      "phone": "[TELEPHONENUM_1]",
+      "location": "[CITY_1]",
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["archivage", "rédaction professionnelle", "tableurs"],
+      "languages": ["français"],
+      "highest_degree": "diplôme",
+      "field_of_study": "gestion administrative",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_FR_CV_008": {
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "medium",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": null,
+      "location": "[CITY_1]",
+      "current_title": "administrateur systèmes",
+      "total_experience_years": null,
+      "skills": ["Docker", "Linux", "Bash"],
+      "languages": ["anglais", "français"],
+      "highest_degree": "diplôme d’ingénieur",
+      "field_of_study": "informatique",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_FR_CV_009": {
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "difficult",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": null,
+      "location": null,
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["R", "Python", "modélisation"],
+      "languages": [],
+      "highest_degree": "licence",
+      "field_of_study": "mathématiques",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_FR_CV_010": {
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "difficult",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": null,
+      "phone": null,
+      "location": null,
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["Wireshark", "Python", "Linux"],
+      "languages": ["français"],
+      "highest_degree": "certificat",
+      "field_of_study": "cybersécurité",
+      "graduation_year": null
+    }
+  },
+  "EVAL_EN_CV_001": {
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": "[TELEPHONENUM_1]",
+      "location": "[CITY_1]",
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["Python", "SQL", "Tableau"],
+      "languages": ["English", "French"],
+      "highest_degree": "BSc",
+      "field_of_study": "Statistics",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_EN_CV_002": {
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": "[TELEPHONENUM_1]",
+      "location": "[CITY_1]",
+      "current_title": "office assistant",
+      "total_experience_years": null,
+      "skills": ["scheduling", "spreadsheets", "correspondence"],
+      "languages": ["English"],
+      "highest_degree": "diploma",
+      "field_of_study": "business administration",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_EN_CV_003": {
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": null,
+      "location": "[CITY_1]",
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["Java", "Git", "unit testing"],
+      "languages": ["English", "French"],
+      "highest_degree": null,
+      "field_of_study": null,
+      "graduation_year": null
+    }
+  },
+  "EVAL_EN_CV_004": {
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "easy",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": "[TELEPHONENUM_1]",
+      "location": null,
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["sample preparation", "chromatography", "laboratory safety"],
+      "languages": ["English", "French"],
+      "highest_degree": "Diploma",
+      "field_of_study": "applied chemistry",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_EN_CV_005": {
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": null,
+      "location": "[CITY_1]",
+      "current_title": "planning analyst",
+      "total_experience_years": null,
+      "skills": ["linear programming", "Python", "Excel"],
+      "languages": ["English", "French"],
+      "highest_degree": "MSc",
+      "field_of_study": "Operations Research",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_EN_CV_006": {
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": null,
+      "location": "[CITY_1]",
+      "current_title": "UX designer",
+      "total_experience_years": null,
+      "skills": ["Figma", "prototyping", "usability testing"],
+      "languages": ["English"],
+      "highest_degree": "BA",
+      "field_of_study": "Interaction Design",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_EN_CV_007": {
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": null,
+      "phone": "[TELEPHONENUM_1]",
+      "location": "[CITY_1]",
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["asset tracking", "procurement", "risk assessment"],
+      "languages": ["English"],
+      "highest_degree": "diploma",
+      "field_of_study": "facilities management",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_EN_CV_008": {
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "medium",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": null,
+      "location": "[CITY_1]",
+      "current_title": "backend developer",
+      "total_experience_years": null,
+      "skills": ["Go", "PostgreSQL", "Docker"],
+      "languages": ["French", "English"],
+      "highest_degree": "BEng",
+      "field_of_study": "Software Engineering",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_EN_CV_009": {
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "difficult",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": "[EMAIL_1]",
+      "phone": null,
+      "location": null,
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["financial modelling", "Excel", "R"],
+      "languages": [],
+      "highest_degree": "BSc",
+      "field_of_study": "Economics",
+      "graduation_year": "[DATE_1]"
+    }
+  },
+  "EVAL_EN_CV_010": {
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "difficult",
+    "expected": {
+      "candidate": "[GIVENNAME_1] [SURNAME_1]",
+      "email": null,
+      "phone": null,
+      "location": null,
+      "current_title": null,
+      "total_experience_years": null,
+      "skills": ["TCP/IP", "Linux", "packet analysis"],
+      "languages": ["English"],
+      "highest_degree": "certificate",
+      "field_of_study": "network security",
+      "graduation_year": null
+    }
+  }
+}
