@@ -1,0 +1,82 @@
+[
+  {
+    "sample_id": "EVAL_FR_INVOICE_001",
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "FACTURE F-26001\nFournisseur : [COMPANY_1]\nClient : [COMPANY_2]\nDate : [DATE_1]\nÉchéance : [DATE_2]\nPrestation : maintenance informatique\nDevise : MAD\nHT : [AMOUNT_1]\nTVA 20 % : [AMOUNT_2]\nTTC : [AMOUNT_3]",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_INVOICE_002",
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "Facture FA-002 | Émise le [DATE_1]\nVendeur [COMPANY_1] — Acheteur [GIVENNAME_1] [SURNAME_1]\nArticles : 3 chaises de bureau.\nMontant hors taxe [AMOUNT_1] EUR ; taxe 10 % [AMOUNT_2] EUR ; net à payer [AMOUNT_3] EUR. Paiement avant [DATE_2].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_INVOICE_003",
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "FACTURE DE SERVICES N° S-003\nÉmetteur : [COMPANY_1]\nDestinataire : [COMPANY_2]\nDate de facturation : [DATE_1]\nTraduction technique : [AMOUNT_1] CHF\nTotal HT : [AMOUNT_1] CHF\nTVA (0 %) : [AMOUNT_2] CHF\nTotal TTC : [AMOUNT_1] CHF",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_INVOICE_004",
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "N° V-004 — [DATE_1]\nDe : [COMPANY_1]\nPour : [COMPANY_2]\nObjet : fourniture de câbles réseau\nSous-total : [AMOUNT_1] MAD\nTVA (20 %) : [AMOUNT_2] MAD\nTotal à régler : [AMOUNT_3] MAD\nDate limite : [DATE_2]",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_INVOICE_005",
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "[COMPANY_1] facture à [COMPANY_2] les opérations suivantes : installation [AMOUNT_1] EUR et formation [AMOUNT_2] EUR. Référence I-005 ; facture établie le [DATE_1]. Le cumul hors taxes est [AMOUNT_3] EUR, la TVA à 20 % est [AMOUNT_4] EUR, le montant final [AMOUNT_5] EUR. Aucun délai de paiement indiqué.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_INVOICE_006",
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "BORDEREAU DE FACTURATION B-006\nLivraison : [CITY_1] ; réceptionnaire : [GIVENNAME_1] [SURNAME_1].\nClient facturé : [COMPANY_2]. Fournisseur : [COMPANY_1].\nÉmis [DATE_1], exigible [DATE_2].\nPapeterie et classeurs : [AMOUNT_1] MAD HT.\nTVA 20 % : [AMOUNT_2] MAD.\nTotal TTC : [AMOUNT_3] MAD.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_INVOICE_007",
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "Facture mensuelle AB-007 : abonnement à un service documentaire. [COMPANY_1] est le prestataire et [COMPANY_2] l’abonné. Date d’émission [DATE_1]. Le montant total TTC est [AMOUNT_1] EUR. Le détail HT et TVA n’est pas fourni sur cette version. Échéance [DATE_2].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_INVOICE_008",
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "FACTURE N° R-008\nPrestataire [COMPANY_1], client [COMPANY_2]. Date [DATE_1].\nRéparation de matériel : [AMOUNT_1] CAD.\nRemise : [AMOUNT_2] CAD.\nTotal hors taxes après remise : [AMOUNT_3] CAD.\nTaxe 5 % : [AMOUNT_4] CAD.\nTotal TTC : [AMOUNT_5] CAD.\nContact : [EMAIL_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_INVOICE_009",
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "difficult",
+    "anonymized_text": "FACTURE CORRIGÉE C-009\nAnnule le document C-008 dont le total était [AMOUNT_1] EUR. Nouvelle facture émise par [COMPANY_1] pour [COMPANY_2] le [DATE_2] (ancienne émission [DATE_1]). Objet : audit énergétique. Nouveau HT [AMOUNT_2] EUR ; TVA 20 % [AMOUNT_3] EUR ; TTC [AMOUNT_4] EUR. Échéance non précisée.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_INVOICE_010",
+    "document_type": "invoice",
+    "language": "fr",
+    "difficulty": "difficult",
+    "anonymized_text": "Extrait de facture F-010, émetteur [COMPANY_1], client [GIVENNAME_1] [SURNAME_1]. Objet : travaux de reliure. Devise MAD. Émission indiquée seulement comme « avril », sans année. Le total TTC est illisible. Le sous-total HT [AMOUNT_1] est lisible, mais deux taux de taxe sont évoqués sans indication du taux applicable (10 % et 20 %).",
+    "dataset_version": "1.0"
+  }
+]
