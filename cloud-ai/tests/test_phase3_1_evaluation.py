@@ -351,13 +351,17 @@ class TestEvaluationEngine:
 class TestBenchmarkRunnerAndExporters:
     def test_validate_existing_datasets(self) -> None:
         summary = validate_datasets()
-        assert set(summary) == {"employment_contracts", "smoke_bilingual"}
+        assert set(summary) == {"employment_contracts", "smoke_bilingual", "evaluation_v1_bilingual"}
         assert summary["employment_contracts"]["count"] == 5
         assert summary["employment_contracts"]["valid"] is True
         assert summary["employment_contracts"]["dataset_version"] == "historical_v0"
         assert summary["smoke_bilingual"]["count"] == 6
         assert summary["smoke_bilingual"]["valid"] is True
         assert summary["smoke_bilingual"]["dataset_version"] == "v1"
+        assert summary["evaluation_v1_bilingual"]["count"] == 60
+        assert summary["evaluation_v1_bilingual"]["valid"] is True
+        assert summary["evaluation_v1_bilingual"]["dataset_version"] == "v1"
+        assert summary["evaluation_v1_bilingual"]["dataset_role"] == "held_out_benchmark"
 
     def test_hybrid_integration_fixtures_kept_separate_from_benchmark(self) -> None:
         with pytest.raises(ValueError, match="Unknown benchmark dataset"):
