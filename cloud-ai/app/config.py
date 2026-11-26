@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     gemini_retry_backoff_factor: float = Field(default=2.0, ge=1.0, le=5.0)
     gemini_retry_jitter_ratio: float = Field(default=0.25, ge=0.0, le=1.0)
     gemini_retry_max_total_duration_seconds: float = Field(default=20.0, ge=0.0, le=120.0)
+    # Benchmark and live integration pacing. Six RPM means at least ten seconds apart.
+    gemini_benchmark_requests_per_minute: int = Field(default=6, ge=1, le=6)
     gemini_request_timeout_ms: int | None = Field(default=None, ge=1000, le=120000)
 
     @property
