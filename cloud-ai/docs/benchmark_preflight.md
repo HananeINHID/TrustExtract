@@ -37,9 +37,17 @@ Both exports carry the verified corpus and reference hashes, prompt hashes,
 configuration, UTC timestamps, model identifier, and source Git commit.
 
 Before a live run, confirm the active project limits, remaining quota, and
-usage tier for gemini-3.5-flash-lite. The CLI processes documents sequentially
-and relies on the service retry policy. It has no project-specific rate
-limiter. [Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
+usage tier for gemini-3.5-flash-lite. The CLI and live integration suite
+default to 6 requests per minute. Set GEMINI_BENCHMARK_REQUESTS_PER_MINUTE
+to an integer from 1 to 6 to lower the rate. Run one process at a time and
+leave at least one request interval between separate processes. Every SDK
+attempt uses the same pacing schedule within a process. Retry-After extends
+the next request's wait. Rate-limit waiting is reported separately from
+inference latency, which includes retry backoff. Explicit daily quota
+exhaustion stops attempts immediately. An unresolved 429 also stops the
+benchmark after the retry policy ends. Its partial exports report the stop
+reason and count of unstarted rows.
+[Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
 
 Keep the frozen dataset, ground truth, and prompts fixed for the pilot and
 benchmark. Finish the integration tests and the pilot before starting the
