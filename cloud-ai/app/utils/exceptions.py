@@ -14,6 +14,11 @@ class TrustExtractError(Exception):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+        # Internal inference details. HTTP handlers serialize only the safe message.
+        self.inference_attempts = 0
+        self.inference_time_ms: float | None = None
+        self.raw_model_text: str | None = None
+        self.parsed_json: object = None
 
 
 # ---------------------------------------------------------------------------
