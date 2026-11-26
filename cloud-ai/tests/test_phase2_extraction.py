@@ -411,7 +411,7 @@ class TestGeminiService:
 class TestGeminiIntegration:
     """Live Gemini API tests — skipped unless RUN_GEMINI_INTEGRATION=1."""
 
-    def test_extract_contract_001(self) -> None:
+    def test_extract_contract_001(self, gemini_integration_limiter) -> None:
         """Run contract_001 through the real pipeline and validate pseudonyms."""
         import os
         from pathlib import Path
@@ -426,7 +426,7 @@ class TestGeminiIntegration:
         if not settings.gemini_configured:
             pytest.skip("Gemini not configured. Set GEMINI_API_KEY and GEMINI_MODEL in .env.")
 
-        svc = GeminiService(settings)
+        svc = GeminiService(settings, rate_limiter=gemini_integration_limiter)
         contracts = _load_contracts()
         c = contracts["contract_001"]
 
