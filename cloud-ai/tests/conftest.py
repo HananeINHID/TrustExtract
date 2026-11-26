@@ -56,6 +56,15 @@ def pytest_collection_modifyitems(
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(scope="session")
+def gemini_integration_limiter():
+    """Share one pacing schedule across all live integration tests."""
+    from app.config import get_settings
+    from app.services.gemini_rate_limit import GeminiRateLimiter
+
+    return GeminiRateLimiter(get_settings().gemini_benchmark_requests_per_minute)
+
+
 @pytest.fixture()
 def unconfigured_settings():
     """Return a Settings instance with empty API key and model (no .env loaded)."""
