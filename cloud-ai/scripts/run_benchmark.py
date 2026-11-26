@@ -127,6 +127,12 @@ def _print_summary(report) -> None:
     agg = report.aggregate_metrics
     print(f"=== TrustExtract Evaluation Summary (mode={report.mode}) ===")
     print(f"Model: {report.run_metadata.get('model_id')}")
+    print(f"Rate-limit wait (ms):    {report.run_metadata['total_rate_limit_wait_ms']:.2f}")
+    if report.run_metadata["stop_reason"]:
+        print(
+            f"Stopped: {report.run_metadata['stop_reason']} | "
+            f"{report.run_metadata['unstarted_rows']} unstarted rows"
+        )
     print(
         f"Documents: {agg.document_count} total | "
         f"{agg.available_document_count} available | "
@@ -202,7 +208,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         out_csv = export_csv_report(report, args.export_csv)
         print(f"Exported CSV report -> {out_csv}")
 
-    return 0
+    return 1 if report.run_metadata["stop_reason"] else 0
 
 
 if __name__ == "__main__":
