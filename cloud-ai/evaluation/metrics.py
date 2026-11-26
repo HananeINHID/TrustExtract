@@ -315,6 +315,7 @@ class DocumentEvaluationResult:
     prompt_sha256: str = ""
     model_id: str = ""
     difficulty: str | None = None
+    rate_limit_wait_ms: float = 0.0
     raw_model_text: str | None = field(default=None, repr=False)
     parsed_json: Any = field(default=None, repr=False)
     validated_extracted_fields: dict[str, Any] | None = field(default=None, repr=False)
