@@ -120,3 +120,45 @@ class TestFrozenEvaluationDatasetQA:
 
         assert _scan_pii_heuristics("Contact jane.doe@example.com for 2500 EUR")
         assert not _scan_pii_heuristics("Contact [EMAIL_1] for [AMOUNT_1] EUR and port 8080")
+
+    def test_qa_detects_nested_hybrid_fixture_reuse(self, tmp_path: Path) -> None:
+        root = _copy_dataset_tree(tmp_path)
+        datasets = root / "datasets"
+        fixtures = json.loads(
+            (datasets / "synthetic" / "hybrid_integration_fixtures.json").read_bytes()
+        )
+        request = fixtures["fr_employment_contract_v1"]["cloud_boundary"]["v1_request"]
+        source = datasets / "evaluation" / "employment_contracts_fr.json"
+        docs = json.loads(source.read_bytes())
+        docs[0]["anonymized_text"] = request["anonymized_text"]
+        source.write_text(json.dumps(docs, ensure_ascii=False), encoding="utf-8")
+
+        report = run_dataset_qa(cloud_ai_root=root)
+
+        assert any(
+            "Exact text match with dev fixture" in error and request["document_id"] in error
+            for error in report.errors
+        )
+
+    def test_qa_rejects_invalid_types_indices_and_freeze_metadata(self, tmp_path: Path) -> None:
+        root = _copy_dataset_tree(tmp_path)
+        datasets = root / "datasets"
+        freeze = datasets / "ground_truth" / "freeze_manifest.json"
+        manifest = json.loads(freeze.read_bytes())
+        manifest["languages"]["en"] = 29
+        freeze.write_text(json.dumps(manifest), encoding="utf-8")
+        source = datasets / "evaluation" / "cvs_en.json"
+        docs = json.loads(source.read_bytes())
+        docs[0]["anonymized_text"] += " [CITY_0]"
+        source.write_text(json.dumps(docs), encoding="utf-8")
+        ground_truth = datasets / "ground_truth" / "evaluation_v1_bilingual.json"
+        annotations = json.loads(ground_truth.read_bytes())
+        annotations["EVAL_FR_CONTRACT_001"]["expected"]["weekly_hours"] = "35"
+        ground_truth.write_text(json.dumps(annotations), encoding="utf-8")
+
+        report = run_dataset_qa(cloud_ai_root=root)
+
+        assert not report.valid
+        assert any("freeze_manifest.languages mismatch" in error for error in report.errors)
+        assert any("invalid placeholder index in source" in error for error in report.errors)
+        assert any("Pydantic validation failed" in error for error in report.errors)
