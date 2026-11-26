@@ -58,6 +58,7 @@ ExecutionMode = Literal["dry_run", "mock", "live"]
 _CLOUD_AI_ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_DATASETS_DIR = _CLOUD_AI_ROOT / "datasets" / "synthetic"
 _EVALUATION_DATASETS_DIR = _CLOUD_AI_ROOT / "datasets" / "evaluation"
+_GROUND_TRUTH_DIR = _CLOUD_AI_ROOT / "datasets" / "ground_truth"
 _PROMPTS_DIR = _CLOUD_AI_ROOT / "app" / "prompts"
 
 AVAILABLE_DATASETS: tuple[str, ...] = (
@@ -178,13 +179,24 @@ def load_benchmark_dataset(
         return docs
 
     if dataset_name == "evaluation_v1_bilingual":
-        # 60-document held-out bilingual benchmark (Mission 2).
-        # Ground truth (expected) is pending Mission 3: each document loads with
-        # an empty expected dict so the runner can validate, dry-run, and build
-        # V1 requests today without fabricating scores.
+        # 60-document frozen held-out bilingual benchmark (Missions 2 & 3).
         eval_dir = _EVALUATION_DATASETS_DIR
+        gt_dir = _GROUND_TRUTH_DIR
         manifest_path = eval_dir / "manifest.json"
+        freeze_path = gt_dir / "freeze_manifest.json"
+        gt_path = gt_dir / "evaluation_v1_bilingual.json"
+
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        freeze_manifest = json.loads(freeze_path.read_text(encoding="utf-8"))
+        gt_hash = _sha256_file(gt_path)
+        expected_gt_hash = freeze_manifest["ground_truth_sha256"]
+        if gt_hash != expected_gt_hash:
+            raise ValueError(
+                f"Ground-truth SHA-256 mismatch for '{gt_path.name}': "
+                f"freeze_manifest={expected_gt_hash!r}, actual={gt_hash!r}."
+            )
+        ground_truth = json.loads(gt_path.read_text(encoding="utf-8"))
+
         file_order = [
             "employment_contracts_fr.json",
             "employment_contracts_en.json",
@@ -194,34 +206,57 @@ def load_benchmark_dataset(
             "cvs_en.json",
         ]
         docs = []
+        raw_items_in_order: list[dict[str, Any]] = []
         for fname in file_order:
             fpath = eval_dir / fname
             file_hash = _sha256_file(fpath)
-            # Verify SHA-256 against manifest to detect accidental corruption.
             expected_hash = manifest["files"][fname]["sha256"]
-            if file_hash != expected_hash:
+            frozen_file_hash = freeze_manifest["dataset_files"][fname]["sha256"]
+            if file_hash != expected_hash or file_hash != frozen_file_hash:
                 raise ValueError(
                     f"SHA-256 mismatch for '{fname}': "
-                    f"manifest={expected_hash!r}, actual={file_hash!r}. "
-                    "Dataset may be corrupted; re-run manifest recalculation."
+                    f"manifest={expected_hash!r}, freeze={frozen_file_hash!r}, actual={file_hash!r}."
                 )
             items = json.loads(fpath.read_text(encoding="utf-8"))
+            raw_items_in_order.extend(items)
             for item in items:
-                # Map sample_id → document_id.
+                sample_id = str(item["sample_id"])
+                if sample_id not in ground_truth:
+                    raise ValueError(
+                        f"Missing ground-truth annotation for sample_id '{sample_id}'."
+                    )
+                gt_entry = ground_truth[sample_id]
+                if (
+                    gt_entry["document_type"] != item["document_type"]
+                    or gt_entry["language"] != item["language"]
+                ):
+                    raise ValueError(
+                        f"Ground-truth metadata mismatch for sample_id '{sample_id}'."
+                    )
+                # Map sample_id -> document_id.
                 # Strip difficulty, dataset_version — never sent to Gemini.
                 docs.append(
                     BenchmarkDocument(
                         dataset_name="evaluation_v1_bilingual",
                         dataset_version="v1",
                         dataset_role="held_out_benchmark",
-                        document_id=str(item["sample_id"]),
+                        document_id=sample_id,
                         document_type=str(item["document_type"]),
                         language=str(item["language"]),
                         input_text=str(item["anonymized_text"]),
-                        expected={},  # Ground truth pending Mission 3.
+                        expected=dict(gt_entry["expected"]),
                         dataset_sha256=file_hash,
                     )
                 )
+
+        canonical_hash = _sha256_text(
+            json.dumps(raw_items_in_order, sort_keys=True, ensure_ascii=False)
+        )
+        if canonical_hash != freeze_manifest["dataset_sha256"]:
+            raise ValueError(
+                f"Aggregate dataset SHA-256 mismatch: "
+                f"freeze_manifest={freeze_manifest['dataset_sha256']!r}, actual={canonical_hash!r}."
+            )
         return docs
 
     raise ValueError(
