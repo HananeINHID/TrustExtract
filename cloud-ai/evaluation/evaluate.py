@@ -50,6 +50,7 @@ class EvaluationReport:
     per_document_type_metrics: dict[str, AggregateMetrics]
     per_dataset_version_metrics: dict[str, AggregateMetrics]
     documents: list[DocumentEvaluationResult]
+    per_difficulty_metrics: dict[str, AggregateMetrics] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize the complete evaluation report to JSON-compatible dicts."""
@@ -66,7 +67,13 @@ class EvaluationReport:
             "per_dataset_version_metrics": {
                 k: asdict(v) for k, v in sorted(self.per_dataset_version_metrics.items())
             },
-            "documents": [asdict(doc) for doc in self.documents],
+            "per_difficulty_metrics": {
+                k: asdict(v) for k, v in sorted(self.per_difficulty_metrics.items())
+            },
+            "documents": [
+                dict(asdict(doc), retries=doc.retries, execution_status=doc.execution_status)
+                for doc in self.documents
+            ],
         }
 
 
@@ -325,6 +332,9 @@ def evaluate_dataset(
             results, lambda r: f"{r.dataset_name} ({r.dataset_version})"
         ),
         documents=results,
+        per_difficulty_metrics=_group_metrics(
+            [row for row in results if row.difficulty is not None], lambda row: row.difficulty
+        ),
     )
 
 
