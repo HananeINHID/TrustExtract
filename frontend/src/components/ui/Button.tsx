@@ -22,7 +22,7 @@ export function Button({ variant = "primary", size = "md", children, loading = f
   return (
     <button
       {...rest}
-      disabled={disabled ?? loading}
+      disabled={Boolean(disabled) || loading}
       className={`inline-flex items-center gap-2 rounded font-interface font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
     >
       {loading && (
