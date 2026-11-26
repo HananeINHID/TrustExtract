@@ -102,7 +102,7 @@ def _normalize_for_dedup(text: str) -> str:
 
 
 def _token_ngrams(text: str, n: int = 3) -> set[tuple[str, ...]]:
-    tokens = re.findall(r"\[[A-Z0-9_]+\]|\w+", _normalize_for_dedup(text))
+    tokens = re.findall(r"\[[a-z0-9_]+\]|\w+", _normalize_for_dedup(text))
     if len(tokens) < n:
         return {tuple(tokens)} if tokens else set()
     return {tuple(tokens[i : i + n]) for i in range(len(tokens) - n + 1)}
@@ -185,6 +185,9 @@ def run_dataset_qa(
         if freeze["dataset_files"][fname]["sha256"] != fhash:
             errors.append(f"{fname}: freeze_manifest.json SHA-256 mismatch ({fhash})")
         items = json.loads(fbytes.decode("utf-8"))
+        for label, record in (("manifest", manifest["files"]), ("freeze", freeze["dataset_files"])):
+            if record[fname]["count"] != len(items):
+                errors.append(f"{fname}: {label} count mismatch")
         all_docs.extend(items)
 
     actual_dataset_hash = _sha256_bytes(
@@ -222,6 +225,27 @@ def run_dataset_qa(
     if dict(diff_counts) != {"easy": 24, "medium": 24, "difficult": 12}:
         errors.append(f"Invalid difficulty distribution: {dict(diff_counts)}")
 
+    for group in expected_matrix:
+        group_difficulty = Counter(
+            d["difficulty"] for d in all_docs
+            if f"{d['document_type']}:{d['language']}" == group
+        )
+        if group_difficulty != {"easy": 4, "medium": 4, "difficult": 2}:
+            errors.append(f"{group}: invalid difficulty distribution: {dict(group_difficulty)}")
+
+    freeze_values = {
+        "dataset_version": manifest["dataset_version"],
+        "ground_truth_file": gt_path.name,
+        "document_count": len(all_docs),
+        "languages": dict(lang_counts),
+        "document_types": dict(type_counts),
+        "type_language_matrix": dict(matrix_counts),
+        "difficulty": dict(diff_counts),
+    }
+    for field_name, actual in freeze_values.items():
+        if freeze.get(field_name) != actual:
+            errors.append(f"freeze_manifest.{field_name} mismatch")
+
     # 3. Unique IDs & Ground-truth completeness
     sample_ids = [str(d.get("sample_id", "")) for d in all_docs]
     if len(set(sample_ids)) != len(all_docs):
@@ -242,6 +266,9 @@ def run_dataset_qa(
         dtype = str(doc.get("document_type", ""))
         lang = str(doc.get("language", ""))
         text = str(doc.get("anonymized_text", ""))
+
+        if doc.get("dataset_version") != manifest["dataset_version"]:
+            errors.append(f"{sid}: dataset_version mismatch")
 
         # Validate outgoing V1 request strictly (no difficulty/metadata leaked)
         try:
@@ -270,7 +297,9 @@ def run_dataset_qa(
         if legacy:
             errors.append(f"{sid}: legacy unbracketed tokens in source text: {legacy}")
         v1_tokens = _V1_ANY_CAT_RE.findall(text)
-        for cat, _idx in v1_tokens:
+        for cat, idx in v1_tokens:
+            if not re.fullmatch(r"[1-9][0-9]*", idx):
+                errors.append(f"{sid}: invalid placeholder index in source text: [{cat}_{idx}]")
             categories_used.add(cat)
             if cat not in V1_CATEGORIES:
                 errors.append(f"{sid}: unapproved category '{cat}' in source text")
@@ -284,6 +313,9 @@ def run_dataset_qa(
         if sid not in ground_truth:
             continue
         gt_entry = ground_truth[sid]
+        if not isinstance(gt_entry, dict):
+            errors.append(f"{sid}: ground-truth entry must be a JSON object")
+            continue
         if gt_entry.get("document_type") != dtype:
             errors.append(f"{sid}: ground-truth document_type mismatch")
         if gt_entry.get("language") != lang:
@@ -296,6 +328,8 @@ def run_dataset_qa(
             errors.append(f"{sid}: expected must be a JSON object")
             continue
 
+        if dtype not in _DOCUMENT_TYPE_REGISTRY:
+            continue  # The V1 request validation already reported the invalid type.
         schema_cls, _prompt = _DOCUMENT_TYPE_REGISTRY[dtype]
         required_schema_keys = set(schema_cls.model_fields.keys()) - {"document_type"}
         if set(expected.keys()) != required_schema_keys:
@@ -307,7 +341,7 @@ def run_dataset_qa(
             )
 
         try:
-            schema_cls.model_validate(expected)
+            schema_cls.model_validate(expected, strict=True)
         except Exception as exc:
             errors.append(f"{sid}: Pydantic validation failed ({exc})")
 
@@ -323,7 +357,9 @@ def run_dataset_qa(
                 errors.append(f"{sid}: partial bracket placeholder in ground truth '{s}'")
             if _extract_legacy_tokens(s):
                 errors.append(f"{sid}: legacy placeholder in ground truth '{s}'")
-            for cat, _idx in _V1_ANY_CAT_RE.findall(s):
+            for cat, idx in _V1_ANY_CAT_RE.findall(s):
+                if not re.fullmatch(r"[1-9][0-9]*", idx):
+                    errors.append(f"{sid}: invalid placeholder index in ground truth: [{cat}_{idx}]")
                 if cat not in V1_CATEGORIES:
                     errors.append(f"{sid}: unapproved category '{cat}' in ground truth")
             gt_pii = _scan_pii_heuristics(s)
@@ -375,18 +411,30 @@ def run_dataset_qa(
     for fname in DEV_FIXTURE_FILES:
         fpath = syn_dir / fname
         if not fpath.exists():
+            errors.append(f"Missing development fixture file: {fname}")
             continue
         raw = json.loads(fpath.read_text(encoding="utf-8"))
         if isinstance(raw, dict):
             for key, val in raw.items():
                 if not isinstance(val, dict):
                     continue
-                req = val.get("request", val)
+                req = val.get("cloud_boundary", {}).get("v1_request", val.get("request", val))
                 did = str(req.get("document_id") or req.get("id") or key)
-                dtext = str(req.get("anonymized_text") or req.get("text") or "")
                 dev_ids.add(did)
-                if dtext:
-                    dev_entries.append((f"{fname}:{did}", _normalize_for_dedup(dtext)))
+                local = val.get("local_only", {})
+                fixture_texts = {
+                    "request": req.get("anonymized_text") or req.get("text"),
+                    "original_document": local.get("original_document"),
+                    "expected_pseudonymized_text": local.get("expected_pseudonymized_text"),
+                }
+                seen_texts: set[str] = set()
+                for source, fixture_text in fixture_texts.items():
+                    if not fixture_text:
+                        continue
+                    normalized = _normalize_for_dedup(fixture_text)
+                    if normalized not in seen_texts:
+                        dev_entries.append((f"{fname}:{did}:{source}", normalized))
+                        seen_texts.add(normalized)
 
     id_overlap = sorted(set(sample_ids) & dev_ids)
     if id_overlap:
