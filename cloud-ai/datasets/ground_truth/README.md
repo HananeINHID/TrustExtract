@@ -47,8 +47,8 @@ inference.
    - Degrees written inline with field names (`"licence informatique"`,
      `"BSc Statistics"`) are split into `highest_degree` (`"licence"`, `"BSc"`)
      and `field_of_study` (`"informatique"`, `"Statistics"`).
-4. **No live model usage**: Ground truth was authored by human/rule review of
-   the texts and schemas without invoking Gemini.
+4. **No live model usage**: Ground truth comes from direct review of the
+   texts and extraction schemas before any model inference.
 
 ## Documented Limitations of Annotation & Automated Validation
 
@@ -72,3 +72,12 @@ inference.
   live Gemini predictions merely to raise scores. Any genuine erratum discovered
   post-freeze requires a version bump, documented rationale, and recomputed
   hashes in `freeze_manifest.json`.
+
+## Ground-truth correction history
+
+- Version 1.0.1 preserves source capitalization for the contract type labels
+  in EVAL_FR_CONTRACT_001 and EVAL_EN_CONTRACT_006. The corrections were
+  made during a source review before live Gemini inference. Dataset version
+  1.0 and its document hashes are retained. The ground-truth SHA-256 covers
+  the UTF-8 file bytes. The aggregate dataset SHA-256 covers the parsed records
+  in validator file order, serialized as UTF-8 JSON with sorted object keys.
