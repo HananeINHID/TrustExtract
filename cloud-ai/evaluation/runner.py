@@ -299,7 +299,12 @@ class BenchmarkRunner:
                 "Live Gemini inference requires explicit opt-in (allow_live=True)."
             )
         if self._gemini_service is not None:
-            model_id = self.config.model_id or self._gemini_service.settings.gemini_model
+            svc_settings = getattr(self._gemini_service, "settings", None) or getattr(
+                self._gemini_service, "_settings", None
+            )
+            svc_model = getattr(svc_settings, "gemini_model", "") if svc_settings else ""
+            fallback_model = self._settings.gemini_model if self._settings else ""
+            model_id = self.config.model_id or svc_model or fallback_model
             return self._gemini_service, model_id
 
         base_settings = self._settings or get_settings()
