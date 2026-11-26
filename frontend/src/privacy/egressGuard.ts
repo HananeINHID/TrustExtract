@@ -1,4 +1,5 @@
-import type { ExtractionRequest } from "../types/contracts";
+import type { V1ExtractionRequest } from "../types/contracts";
+import { ALLOWED_EGRESS_KEYS } from "../types/contracts";
 
 export class EgressBlockedError extends Error {
   constructor(message: string) {
@@ -7,18 +8,24 @@ export class EgressBlockedError extends Error {
   }
 }
 
-export function assertCloudAllowed(payload: ExtractionRequest, containsRawConfidential: boolean): void {
+/**
+ * Validates an outgoing V1 payload.
+ * - Only the 5 allowed keys are permitted.
+ * - The anonymized_text must be non-empty.
+ * - Approval is enforced at the call site (DocumentSession.userApproved), not in the payload.
+ */
+export function assertCloudAllowed(payload: V1ExtractionRequest, containsRawConfidential: boolean): void {
   if (containsRawConfidential) {
     throw new EgressBlockedError(
       "Raw confidential content cannot be sent to cloud inference. Process it on-device only.",
     );
   }
-  if (payload.privacy_review.status !== "approved") {
-    throw new EgressBlockedError(
-      "Cloud inference requires an explicit user privacy review with status=approved.",
-    );
+  for (const k of Object.keys(payload)) {
+    if (!ALLOWED_EGRESS_KEYS.has(k)) {
+      throw new EgressBlockedError(`Privacy guard: forbidden key "${k}" in cloud payload.`);
+    }
   }
-  if (!payload.pseudonymized_text.trim()) {
+  if (!payload.anonymized_text.trim()) {
     throw new EgressBlockedError("Empty payload cannot be sent to the cloud.");
   }
 }

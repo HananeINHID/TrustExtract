@@ -11,7 +11,7 @@ from app.main import app
 client = TestClient(app)
 
 
-def test_models_requires_configuration() -> None:
-    response = client.get("/api/v1/models")
+def test_models_requires_configuration(unconfigured_client) -> None:
+    response = unconfigured_client.get("/api/v1/models")
     assert response.status_code == 503
     assert "Gemini is not configured" in response.json()["detail"]

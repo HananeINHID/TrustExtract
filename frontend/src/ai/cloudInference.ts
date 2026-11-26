@@ -1,6 +1,6 @@
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
 import { getFirebaseClients, isFirebaseConfigured } from "../config/firebase";
-import type { ExtractionRequest } from "../types/contracts";
+import type { V1ExtractionRequest as ExtractionRequest } from "../types/contracts";
 import { assertCloudAllowed } from "../privacy/egressGuard";
 import { recordInferenceSource } from "./inferenceAudit";
 
@@ -12,7 +12,7 @@ export async function generateInCloud(payload: ExtractionRequest, containsRawCon
   const { app } = getFirebaseClients();
   const ai = getAI(app, { backend: new GoogleAIBackend() });
   const model = getGenerativeModel(ai, { mode: InferenceMode.ONLY_IN_CLOUD });
-  const result = await model.generateContent(payload.pseudonymized_text);
+  const result = await model.generateContent(payload.anonymized_text);
   recordInferenceSource("IN_CLOUD", "ONLY_IN_CLOUD");
   return result.response.text();
 }

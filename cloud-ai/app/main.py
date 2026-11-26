@@ -2,6 +2,7 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
@@ -46,8 +47,34 @@ async def redact_logs(
     return await call_next(request)
 
 
+@app.exception_handler(RequestValidationError)
+async def handle_request_validation_error(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Return HTTP 422 without echoing raw input values or logging payloads."""
+    sanitized_errors = [
+        {
+            "type": err.get("type", "validation_error"),
+            "loc": list(err.get("loc", ())),
+            "msg": str(err.get("msg", "Invalid input")),
+        }
+        for err in exc.errors()
+    ]
+    logger.warning(
+        "Request validation failed (%d error(s)) at locations: %s",
+        len(sanitized_errors),
+        [e["loc"] for e in sanitized_errors],
+    )
+    return JSONResponse(status_code=422, content={"detail": sanitized_errors})
+
+
 @app.exception_handler(TrustExtractError)
 async def handle_domain_error(_request: Request, exc: TrustExtractError) -> JSONResponse:
+    """Handle all TrustExtractError subclasses uniformly.
+
+    The message field is safe to expose: it never contains API keys or secrets.
+    The HTTP status code is set by the exception class.
+    """
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
 
 

@@ -1,8 +1,24 @@
+"""Expanded exception hierarchy for TrustExtract Cloud AI — Phase 2.2.
+
+All errors are safe to serialize: they never expose API keys, internal paths,
+raw SDK HTTP requests, or document contents.
+"""
+
+from __future__ import annotations
+
+
 class TrustExtractError(Exception):
+    """Base class for all domain errors."""
+
     def __init__(self, message: str, status_code: int = 400) -> None:
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+
+
+# ---------------------------------------------------------------------------
+# Configuration / authentication / availability
+# ---------------------------------------------------------------------------
 
 
 class GeminiNotConfiguredError(TrustExtractError):
@@ -12,6 +28,124 @@ class GeminiNotConfiguredError(TrustExtractError):
             "Run python scripts/test_gemini_connection.py to list accessible models.",
             status_code=503,
         )
+
+
+class GeminiAuthenticationError(TrustExtractError):
+    """Raised when the Gemini API rejects the API key (HTTP 401 / 403)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Gemini authentication failed. The configured API key may be invalid or expired. "
+            "Check GEMINI_API_KEY in cloud-ai/.env (key not logged for security).",
+            status_code=503,
+        )
+
+
+class GeminiServiceUnavailableError(TrustExtractError):
+    """Raised when the Gemini API is temporarily unavailable (HTTP 503 UNAVAILABLE)."""
+
+    def __init__(self, attempts: int | None = None) -> None:
+        detail = (
+            f" after {attempts} attempt(s)" if attempts and attempts > 1 else ""
+        )
+        super().__init__(
+            f"Gemini service is temporarily unavailable (503 UNAVAILABLE){detail}. "
+            "This is a transient availability error, not an extraction quality failure. "
+            "Please retry later.",
+            status_code=503,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Quota / rate limiting
+# ---------------------------------------------------------------------------
+
+
+class GeminiQuotaExceededError(TrustExtractError):
+    """Raised when the Gemini API returns a quota / rate-limit error (HTTP 429)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Gemini API quota exceeded or rate limit reached. "
+            "Wait before retrying or check your project quota at console.cloud.google.com.",
+            status_code=429,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Response quality
+# ---------------------------------------------------------------------------
+
+
+class GeminiEmptyResponseError(TrustExtractError):
+    """Raised when Gemini returns an empty text response."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Gemini returned an empty response. The document may be too short, "
+            "the model may have refused to process it, or a transient error occurred.",
+            status_code=502,
+        )
+
+
+class GeminiInvalidJSONError(TrustExtractError):
+    """Raised when the Gemini response cannot be parsed as JSON."""
+
+    def __init__(self, detail: str = "") -> None:
+        msg = "Gemini returned a response that is not valid JSON."
+        if detail:
+            msg = f"{msg} Parse error: {detail}"
+        super().__init__(msg, status_code=502)
+
+
+class GeminiSchemaValidationError(TrustExtractError):
+    """Raised when the JSON response does not match the Pydantic schema."""
+
+    def __init__(self, schema_name: str, detail: str = "") -> None:
+        msg = f"Gemini response does not match the expected schema '{schema_name}'."
+        if detail:
+            msg = f"{msg} Validation error: {detail}"
+        super().__init__(msg, status_code=502)
+
+
+# ---------------------------------------------------------------------------
+# Timeout
+# ---------------------------------------------------------------------------
+
+
+class GeminiTimeoutError(TrustExtractError):
+    """Raised when the Gemini request times out."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Gemini request timed out. The document may be too large or the API is slow. "
+            "Retry later.",
+            status_code=504,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Pseudonym integrity
+# ---------------------------------------------------------------------------
+
+
+class PseudonymIntegrityError(TrustExtractError):
+    """Raised when the extraction result contains fabricated pseudonym tokens."""
+
+    def __init__(self, violations: list[str]) -> None:
+        summary = "; ".join(violations[:3])
+        if len(violations) > 3:
+            summary += f" (and {len(violations) - 3} more)"
+        super().__init__(
+            f"Pseudonym integrity check failed: {summary}",
+            status_code=422,
+        )
+        self.violations = violations
+
+
+# ---------------------------------------------------------------------------
+# Access control
+# ---------------------------------------------------------------------------
 
 
 class PrivacyReviewRequiredError(TrustExtractError):
