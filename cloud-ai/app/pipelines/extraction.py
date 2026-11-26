@@ -52,6 +52,7 @@ class ExtractionPipelineResult:
     inference_source: str = "academic_gemini_api"
     attempts: int = 1
     parsed_json: Any = None
+    rate_limit_wait_ms: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         """Return the extracted data as a plain dictionary (nulls included)."""
@@ -120,4 +121,5 @@ def run_extraction(
         raw_json=result.raw_json,
         attempts=result.attempts,
         parsed_json=result.parsed_json,
+        rate_limit_wait_ms=result.rate_limit_wait_ms,
     )
