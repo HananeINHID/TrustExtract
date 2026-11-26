@@ -314,6 +314,21 @@ class DocumentEvaluationResult:
     dataset_sha256: str = ""
     prompt_sha256: str = ""
     model_id: str = ""
+    difficulty: str | None = None
+    raw_model_text: str | None = field(default=None, repr=False)
+    parsed_json: Any = field(default=None, repr=False)
+    validated_extracted_fields: dict[str, Any] | None = field(default=None, repr=False)
+    validation_error: str | None = None
+
+    @property
+    def retries(self) -> int:
+        return max(0, self.attempts - 1)
+
+    @property
+    def execution_status(self) -> str:
+        if self.mode == "dry_run":
+            return "not_executed"
+        return "succeeded" if self.api_available and self.schema_valid else "failed"
 
 
 @dataclass(frozen=True)
