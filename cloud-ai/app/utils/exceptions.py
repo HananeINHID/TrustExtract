@@ -17,6 +17,7 @@ class TrustExtractError(Exception):
         # Internal inference details. HTTP handlers serialize only the safe message.
         self.inference_attempts = 0
         self.inference_time_ms: float | None = None
+        self.rate_limit_wait_ms = 0.0
         self.raw_model_text: str | None = None
         self.parsed_json: object = None
 
@@ -75,6 +76,13 @@ class GeminiQuotaExceededError(TrustExtractError):
             "Wait before retrying or check your project quota at console.cloud.google.com.",
             status_code=429,
         )
+
+
+class GeminiDailyQuotaExceededError(GeminiQuotaExceededError):
+    """An explicit daily quota signal. Do not send further requests in this run."""
+
+    def __init__(self) -> None:
+        TrustExtractError.__init__(self, "Gemini daily request or token quota exhausted.", status_code=429)
 
 
 # ---------------------------------------------------------------------------
