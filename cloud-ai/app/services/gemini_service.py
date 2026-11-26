@@ -234,7 +234,9 @@ class GeminiExtractionResult:
         inference_time_ms: float,
         raw_json: str,
         attempts: int = 1,
+        parsed_json: Any = None,
     ) -> None:
+        self.parsed_json = parsed_json
         self.data = data
         self.inference_time_ms = inference_time_ms
         self.raw_json = raw_json
@@ -357,6 +359,22 @@ class GeminiService:
         start_time = self._clock_fn()
         deadline = start_time + rc.max_total_duration_seconds
 
+        def record_failure(
+            error: TrustExtractError, elapsed_ms: float, *,
+            raw_text: str | None = None, parsed_json: Any = None,
+        ) -> TrustExtractError:
+            error.inference_attempts = attempts_made
+            error.inference_time_ms = elapsed_ms
+            error.raw_model_text = raw_text
+            error.parsed_json = parsed_json
+            return error
+
+        def raise_mapped_error(exc: Exception, elapsed_ms: float) -> None:
+            try:
+                self._handle_genai_exception(exc, elapsed_ms, attempts=attempts_made)
+            except TrustExtractError as error:
+                raise record_failure(error, elapsed_ms) from None
+
         response: Any = None
         attempts_made = 0
 
@@ -375,7 +393,7 @@ class GeminiService:
                 code, status = _extract_structured_error_info(exc)
 
                 if not retryable or attempt >= rc.max_attempts:
-                    self._handle_genai_exception(exc, elapsed_ms, attempts=attempts_made)
+                    raise_mapped_error(exc, elapsed_ms)
 
                 delay = rc.compute_delay(attempt, self._random_fn)
                 remaining = deadline - self._clock_fn()
@@ -392,7 +410,7 @@ class GeminiService:
                         code,
                         status or "none",
                     )
-                    self._handle_genai_exception(exc, elapsed_ms, attempts=attempts_made)
+                    raise_mapped_error(exc, elapsed_ms)
 
                 logger.warning(
                     "Transient Gemini failure on attempt %d/%d (type=%s, code=%s, status=%s). "
@@ -410,25 +428,30 @@ class GeminiService:
         inference_time_ms = (self._clock_fn() - start_time) * 1000
 
         # --- Empty response guard (never retried) ---
-        raw_json: str = getattr(response, "text", None) or ""
-        if not raw_json.strip():
-            raise GeminiEmptyResponseError()
+        raw_json: str | None = getattr(response, "text", None)
+        if raw_json is None or not raw_json.strip():
+            raise record_failure(GeminiEmptyResponseError(), inference_time_ms, raw_text=raw_json)
 
         # --- JSON validity guard (never retried; detail sanitized) ---
         try:
-            json.loads(raw_json)
+            parsed_json = json.loads(raw_json)
         except json.JSONDecodeError as exc:
             safe_detail = f"{exc.msg} (line {exc.lineno}, col {exc.colno})"
-            raise GeminiInvalidJSONError(safe_detail) from None
+            raise record_failure(GeminiInvalidJSONError(safe_detail), inference_time_ms, raw_text=raw_json) from None
         except ValueError:
-            raise GeminiInvalidJSONError("malformed JSON payload") from None
+            raise record_failure(
+                GeminiInvalidJSONError("malformed JSON payload"), inference_time_ms, raw_text=raw_json
+            ) from None
 
         # --- Pydantic schema validation (never retried; detail sanitized) ---
         try:
             validated = response_schema.model_validate_json(raw_json)
         except Exception as exc:
             safe_detail = self._sanitize_validation_error(exc)
-            raise GeminiSchemaValidationError(response_schema.__name__, safe_detail) from None
+            raise record_failure(
+                GeminiSchemaValidationError(response_schema.__name__, safe_detail),
+                inference_time_ms, raw_text=raw_json, parsed_json=parsed_json,
+            ) from None
 
         logger.info(
             "Extraction completed: schema=%s inference_time=%.0fms attempts=%d response_len=%d",
@@ -443,6 +466,7 @@ class GeminiService:
             inference_time_ms=inference_time_ms,
             raw_json=raw_json,
             attempts=attempts_made,
+            parsed_json=parsed_json,
         )
 
     # ------------------------------------------------------------------
