@@ -1,12 +1,12 @@
 {
   "dataset_name": "evaluation_v1_bilingual",
   "dataset_version": "1.0",
-  "ground_truth_version": "1.0",
+  "ground_truth_version": "1.0.1",
   "frozen_at_utc": "2026-11-26T21:16:45Z",
   "live_inference_executed": false,
   "dataset_sha256": "edbcacafc3e88607377acd1870beeaf795e4dd0c861eca4f14c322bec11b3c38",
   "ground_truth_file": "evaluation_v1_bilingual.json",
-  "ground_truth_sha256": "d994887f4afea9d38e8d46acf3ec5df29d4f9e1f667ad903a60b3f7f57c37a9a",
+  "ground_truth_sha256": "f274accf2f1c4e6be38d216f62e242aa947c3278424e4e4d4bbe2c66b717fbfc",
   "document_count": 60,
   "languages": {
     "fr": 30,
