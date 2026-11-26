@@ -22,21 +22,25 @@ privacy, or Firebase AI Logic. Lexical comparison can penalize valid
 paraphrases. The six-document pilot is an operational check with one sample
 per type and language.
 
-## Live execution blockers
+## Instrumentation and remaining live checks
 
-- The live runner sets attempts to 1 on success and failure. The Gemini
-  service records real attempts and the configured retry cap is 4.
-- The extraction pipeline exposes raw output for successful calls, but
-  benchmark exports omit it. Validation failures also lack an exportable raw
-  response. Live JSON validity should be audited against independent parsing,
-  especially when a response fails only the Pydantic schema.
-- Difficulty is available in the frozen corpus but absent from the benchmark
-  report. The report also lacks the verified aggregate dataset hash and
-  ground-truth hash in its run metadata. Fix export provenance and add
-  difficulty reporting before the benchmark.
-- The configured model is gemini-3.5-flash-lite. Active project rate limits,
-  remaining quota, and usage tier require project-specific verification.
-  [Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
+The benchmark reports service-level attempts and latency including retry
+backoff. Retry count equals attempts minus one for requests that reached the
+SDK. The verified frozen corpus is the only dataset eligible for raw model
+text, independently parsed JSON, and validated field exports. Response
+validation errors use safe summaries. Credential-like strings are redacted.
+Keep raw output artifacts restricted to the synthetic benchmark.
 
-The preflight stops before live calls. Keep the frozen dataset, ground truth,
-and prompts fixed when addressing the reporting gaps.
+JSON includes difficulty aggregates and per-document results. CSV includes
+difficulty labels, per-document telemetry and response data, and run metadata.
+Both exports carry the verified corpus and reference hashes, prompt hashes,
+configuration, UTC timestamps, model identifier, and source Git commit.
+
+Before a live run, confirm the active project limits, remaining quota, and
+usage tier for gemini-3.5-flash-lite. The CLI processes documents sequentially
+and relies on the service retry policy. It has no project-specific rate
+limiter. [Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
+
+Keep the frozen dataset, ground truth, and prompts fixed for the pilot and
+benchmark. Finish the integration tests and the pilot before starting the
+full run.
