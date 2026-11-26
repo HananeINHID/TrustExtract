@@ -400,6 +400,32 @@ class TestBenchmarkRunnerAndExporters:
         doc_ids_rep1 = [d.document_id for d in report.documents[:2]]
         assert doc_ids_rep1 == sorted(doc_ids_rep1)
 
+    def test_imperfect_mock_detects_missing_field_and_invented_placeholder(self) -> None:
+        def imperfect_mock(doc: BenchmarkDocument, _rep: int) -> MockPrediction:
+            predicted = dict(doc.expected)
+            predicted.pop("issuer")
+            predicted["total_amount_incl_tax"] = "[AMOUNT_999]"
+            return MockPrediction(predicted=predicted)
+
+        report = BenchmarkRunner(
+            BenchmarkConfig(
+                mode="mock",
+                datasets=("evaluation_v1_bilingual",),
+                document_ids=("EVAL_EN_INVOICE_001",),
+            ),
+            mock_predictor=imperfect_mock,
+        ).run()
+
+        result, = report.documents
+        assert result.schema_valid
+        assert result.missing_count == 1
+        assert result.incorrect_count == 1
+        assert (result.fp, result.fn) == (1, 2)
+        assert not result.pseudonym_valid
+        assert result.pseudonym_recall < 1
+        assert not result.exact_match
+        assert 0 < report.aggregate_metrics.micro_f1 < 1
+
     def test_mock_runner_records_failed_api_calls_and_exports_json_csv(
         self, tmp_path: Path
     ) -> None:
