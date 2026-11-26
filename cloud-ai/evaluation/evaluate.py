@@ -8,6 +8,7 @@ expected ground truth dictionaries, completely decoupled from the HTTP
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -17,10 +18,12 @@ from evaluation.metrics import (
     DocumentEvaluationResult,
     FieldComparison,
     compare_field,
+    comparison_keys,
     compute_aggregate_metrics,
     extract_placeholder_token_set,
     flatten_for_comparison,
     safe_div,
+    values_equal,
 )
 from evaluation.normalization import NormalizationConfig, normalize_value
 
@@ -67,6 +70,24 @@ class EvaluationReport:
         }
 
 
+_TRAILING_PAREN_RE = re.compile(r"\s*\([^)]*\)\s*$")
+
+
+def _contains_item_matches(
+    req_item: Any,
+    pred_item: Any,
+    config: NormalizationConfig,
+) -> bool:
+    """Match normalized list items, supporting nested dicts/lists and parenthetical details."""
+    if values_equal(req_item, pred_item, config):
+        return True
+    if isinstance(req_item, str) and isinstance(pred_item, str) and "(" not in req_item:
+        stripped = _TRAILING_PAREN_RE.sub("", pred_item).strip()
+        if stripped and stripped == req_item:
+            return True
+    return False
+
+
 def _evaluate_contains_field(
     target_field: str,
     required_items: list[Any],
@@ -91,8 +112,10 @@ def _evaluate_contains_field(
             incorrect=0 if norm_pred is None else 1,
         )
 
-    pred_set = set(norm_pred)
-    if all(item in pred_set for item in norm_required):
+    if all(
+        any(_contains_item_matches(item, pred_item, config) for pred_item in norm_pred)
+        for item in norm_required
+    ):
         return FieldComparison(
             field_path=target_field,
             expected=required_items,
@@ -191,9 +214,7 @@ def evaluate_document(
 
     # If expected specifies *_contains for a key, evaluate that key via containment
     # rather than exact list equality when the full expected list isn't specified.
-    all_keys = sorted(
-        (set(flat_exp) | set(flat_pred) | set(contains_rules))
-    )
+    all_keys = comparison_keys(flat_exp, flat_pred, extra_keys=set(contains_rules))
 
     comparisons: list[FieldComparison] = []
     for key in all_keys:
