@@ -35,9 +35,11 @@ from app.config import Settings, get_settings
 from app.pipelines.extraction import _DOCUMENT_TYPE_REGISTRY, run_extraction
 from app.pipelines.validation import check_pseudonym_integrity
 from app.schemas.request import SUPPORTED_DOCUMENT_TYPES_V1, SUPPORTED_LANGUAGES_V1
+from app.services.gemini_rate_limit import GeminiRateLimiter
 from app.services.gemini_service import GeminiService, get_prompt
 from app.utils.exceptions import (
     GeminiAuthenticationError,
+    GeminiDailyQuotaExceededError,
     GeminiEmptyResponseError,
     GeminiInvalidJSONError,
     GeminiNotConfiguredError,
@@ -346,6 +348,8 @@ def _classify_error(exc: Exception) -> tuple[str, bool, bool, bool]:
     """Map an exception to ``(error_category, api_available, json_valid, schema_valid)``."""
     if isinstance(exc, GeminiServiceUnavailableError):
         return ("availability_error", False, False, False)
+    if isinstance(exc, GeminiDailyQuotaExceededError):
+        return ("daily_quota_exhausted", False, False, False)
     if isinstance(exc, GeminiQuotaExceededError):
         return ("quota_error", False, False, False)
     if isinstance(exc, GeminiAuthenticationError):
@@ -441,7 +445,9 @@ class BenchmarkRunner:
             effective = base_settings.model_copy(update={"gemini_model": self.config.model_id})
         else:
             effective = base_settings
-        svc = GeminiService(effective)
+        svc = GeminiService(
+            effective, rate_limiter=GeminiRateLimiter(effective.gemini_benchmark_requests_per_minute)
+        )
         svc.require_configured()
         return svc, effective.gemini_model
 
@@ -472,7 +478,10 @@ class BenchmarkRunner:
         results: list[DocumentEvaluationResult] = []
         dry_run_checks: list[dict[str, Any]] = []
 
+        stop_reason = None
         for rep in range(1, self.config.repetitions + 1):
+            if stop_reason:
+                break
             for doc in docs:
                 prompt_hash = prompt_hashes[doc.document_type]
                 if self.config.mode == "dry_run":
@@ -658,6 +667,7 @@ class BenchmarkRunner:
                             model_id=active_model,
                         )
                     )
+                    results[-1].rate_limit_wait_ms = pipeline_res.rate_limit_wait_ms
                     raw_text = pipeline_res.raw_json
                     parsed = pipeline_res.parsed_json
                     if doc.frozen_dataset_sha256 is not None:
@@ -693,6 +703,9 @@ class BenchmarkRunner:
                         )
                     )
 
+                    results[-1].rate_limit_wait_ms = getattr(exc, "rate_limit_wait_ms", 0.0)
+                    if isinstance(exc, GeminiQuotaExceededError):
+                        stop_reason = err_cat
                     raw_text = getattr(exc, "raw_model_text", None)
                     parsed = getattr(exc, "parsed_json", None)
                     if doc.frozen_dataset_sha256 is not None and err_cat in {
@@ -706,6 +719,9 @@ class BenchmarkRunner:
                     results[-1].parsed_json = safe_parsed
                     if safe_parsed == parsed:
                         results[-1].raw_model_text = _redact_prediction(raw_text, api_key)
+
+                if stop_reason:
+                    break
 
         by_document = {(doc.dataset_name, doc.document_id): doc for doc in docs}
         for result in results:
@@ -734,10 +750,17 @@ class BenchmarkRunner:
                 ) if self.config.mode == "mock" else None,
                 "retry_policy": asdict(live_svc._retry_config) if live_svc is not None else None,
                 "request_timeout_ms": live_settings.gemini_request_timeout_ms if live_settings else None,
+                "minimum_request_start_interval_seconds": (
+                    live_svc._rate_limiter.interval_seconds
+                    if live_svc is not None and live_svc._rate_limiter is not None else None
+                ),
             },
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
             "datasets": list(self.config.datasets),
             "selected_document_count": len(docs),
+            "stop_reason": stop_reason,
+            "unstarted_rows": len(docs) * self.config.repetitions - len(results),
+            "total_rate_limit_wait_ms": sum(row.rate_limit_wait_ms for row in results),
             "repetitions": self.config.repetitions,
             "model_id": active_model,
             "prompt_sha256_by_type": prompt_hashes,
