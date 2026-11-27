@@ -7,7 +7,7 @@ from app.main import app
 from app.schemas.request import ExtractionRequest
 from app.schemas.response import ExtractionResponse
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000))
 ROOT = Path(__file__).resolve().parents[2]
 
 
