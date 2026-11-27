@@ -152,7 +152,8 @@ class TestPseudonymIntegrity:
         source = "PERSON_001 travaille chez COMPANY_001."
         result = check_pseudonym_integrity(extracted, source)
         assert not result.is_valid
-        assert any("PERSON_999" in v for v in result.violations)
+        assert any(v.startswith("LEGACY_INDEX_CHANGED:") for v in result.violations)
+        assert all("PERSON_999" not in v for v in result.violations)
 
     def test_free_text_value_not_flagged(self) -> None:
         extracted = {"position": "Data Engineer", "work_location": "Rabat"}
@@ -190,7 +191,8 @@ class TestPseudonymIntegrity:
         source = "Le candidat maîtrise Python."
         result = check_pseudonym_integrity(extracted, source)
         assert not result.is_valid
-        assert any("FAKE_999" in v for v in result.violations)
+        assert any(v.startswith("LEGACY_PLACEHOLDER_NOT_IN_SOURCE:") for v in result.violations)
+        assert all("FAKE_999" not in v for v in result.violations)
 
     def test_validate_extraction_output_delegates(self) -> None:
         extracted = {"employee": "PERSON_001"}
@@ -220,7 +222,7 @@ class TestExtractionPipeline:
                 pseudonymized_text="some text",
                 gemini_service=svc,
             )
-        assert "unsupported_type" in str(exc_info.value)
+        assert str(exc_info.value) == "Unsupported document type."
 
     def test_employment_contract_pipeline(self) -> None:
         contract_model = EmploymentContractExtraction(
