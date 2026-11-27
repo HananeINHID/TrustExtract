@@ -51,7 +51,7 @@ export const fr: TranslationKey = {
     dropzone: "Déposez un document ici",
     dropzoneOr: "ou",
     browse: "Parcourir les fichiers",
-    supported: "PDF, DOCX, TXT — max 10 Mo",
+    supported: "Les formats acceptés dépendent de l’adaptateur IA locale connecté.",
     docType: "Type de document",
     docTypePrompt: "Sélectionner…",
     langLabel: "Langue principale",
