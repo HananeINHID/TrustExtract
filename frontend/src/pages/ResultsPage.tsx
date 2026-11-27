@@ -10,13 +10,13 @@ type View = "structured" | "json" | "reconstructed";
 
 /** Recursively render a JsonValue with visual differentiation for tokens */
 function FieldValue({ value, depth = 0 }: { value: JsonValue; depth?: number }) {
-  if (value === null) return <span className="font-mono text-[11px] text-[#D8CDBD] italic">null</span>;
+  if (value === null) return <span className="font-mono text-[11px] text-[#66645F] italic">null</span>;
   if (typeof value === "boolean") return <span className="font-mono text-[11px] text-[#842D42]">{String(value)}</span>;
   if (typeof value === "number") return <span className="font-mono text-[11px] text-[#3D4A2A]">{value}</span>;
   if (typeof value === "string") {
     const parts = value.split(/(\[[A-Z]+_\d+\])/g);
     return (
-      <span className="font-mono text-[11px] text-[#20201E]">
+      <span className="font-mono text-[11px] text-[#20201E] [overflow-wrap:anywhere]">
         {parts.map((p, i) =>
           /^\[[A-Z]+_\d+\]$/.test(p)
             ? <span key={i} className="placeholder-token">{p}</span>
@@ -27,10 +27,10 @@ function FieldValue({ value, depth = 0 }: { value: JsonValue; depth?: number }) 
   }
   if (Array.isArray(value)) {
     return (
-      <div className={depth > 0 ? "ml-4" : ""}>
+      <div className={depth > 0 ? "min-w-0 sm:ml-3" : ""}>
         {value.map((item, i) => (
-          <div key={i} className="flex items-start gap-2 py-0.5">
-            <span className="font-mono text-[9px] text-[#D8CDBD] mt-0.5 w-5 flex-shrink-0">[{i}]</span>
+          <div key={i} className="flex min-w-0 items-start gap-2 py-0.5">
+            <span className="font-mono text-[9px] text-[#66645F] mt-0.5 w-5 flex-shrink-0">[{i}]</span>
             <FieldValue value={item} depth={depth + 1} />
           </div>
         ))}
@@ -39,10 +39,10 @@ function FieldValue({ value, depth = 0 }: { value: JsonValue; depth?: number }) 
   }
   // Object
   return (
-    <div className={depth > 0 ? "ml-4 border-l border-[#F4F0E6] pl-3" : ""}>
+    <div className={depth > 0 ? "min-w-0 border-l border-[#E2DDD4] pl-2 sm:ml-3 sm:pl-3" : ""}>
       {Object.entries(value).map(([k, v]) => (
-        <div key={k} className="flex items-start gap-2 py-0.5">
-          <span className="font-mono text-[9px] text-[#D8CDBD] mt-0.5 w-28 flex-shrink-0">{k}:</span>
+        <div key={k} className="flex min-w-0 flex-col items-start gap-1 py-0.5 sm:flex-row sm:gap-2">
+          <span className="font-mono text-[9px] text-[#66645F] mt-0.5 break-all sm:w-28 sm:flex-none">{k}:</span>
           <FieldValue value={v} depth={depth + 1} />
         </div>
       ))}
@@ -78,7 +78,7 @@ function PrivacyReceipt({ onClose }: { onClose: () => void }) {
           [t.receipt.language,        session.language.toUpperCase()],
           [t.receipt.entitiesProtected, String(session.entities.length)],
           [t.receipt.approvedAt,      session.approval?.approvedAt ?? "—"],
-          [t.receipt.inferenceSource, cloudResponse.inference_source ?? "—"],
+          [t.receipt.inferenceSource, state.mode === "mock" ? "Synthetic fixture" : (cloudResponse.inference_source ?? "—")],
         ].map(([label, value]) => (
           <div key={label} className="border-b border-r border-[#E2DDD4] p-4">
             <p className="text-[9px] tracking-widest text-[#66645F] uppercase mb-1">{label}</p>
@@ -145,6 +145,7 @@ export function ResultsPage() {
       status: cloudResponse.status,
       inference_source: cloudResponse.inference_source,
       view: exportView,
+      mode: state.mode,
       extracted_fields: exportView === "reconstructed" ? reconstructed : fields,
     };
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
@@ -201,12 +202,12 @@ export function ResultsPage() {
         )}
 
         {/* View toggle */}
-        <div className="flex gap-0 mb-6 border border-[#E2DDD4] overflow-hidden w-fit">
+        <div className="flex flex-wrap gap-0 mb-6 border border-[#E2DDD4] w-fit max-w-full">
           {(["structured", "json", "reconstructed"] as View[]).map((v, i) => (
             <button
               key={v}
               onClick={() => setView(v)}
-              className={`flex items-baseline gap-2 px-5 py-2.5 text-sm font-interface border-r last:border-r-0 border-[#E2DDD4] transition-colors ${
+              className={`flex items-baseline gap-2 px-3 py-2.5 text-xs sm:px-5 sm:text-sm font-interface border-r last:border-r-0 border-[#E2DDD4] transition-colors ${
                 view === v ? "bg-[#20201E] text-[#F4F0E6]" : "bg-[#F4F0E6] text-[#66645F] hover:text-[#20201E]"
               }`}
             >
@@ -220,7 +221,7 @@ export function ResultsPage() {
 
         {/* Content panel */}
         <div className="border border-[#E2DDD4] overflow-hidden mb-6">
-          <div className="border-b border-[#E2DDD4] px-5 py-3 bg-[#20201E] flex items-center justify-between">
+          <div className="border-b border-[#E2DDD4] px-5 py-3 bg-[#20201E] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <span className="font-mono text-[9px] tracking-[0.2em] text-[#C3C9AA] uppercase">
                 {view === "structured" ? "Extracted fields · Protected" : view === "json" ? "Raw JSON · Protected" : "Reconstructed · Original values"}
@@ -243,11 +244,11 @@ export function ResultsPage() {
           ) : (
             <div className="bg-[#FFFEF8] divide-y divide-[#F4F0E6]">
               {Object.entries(displayFields).map(([key, value]) => (
-                <div key={key} className="flex items-start gap-6 px-6 py-4 hover:bg-[#F4F0E6]/50 transition-colors">
-                  <div className="w-48 flex-shrink-0">
+                <div key={key} className="grid grid-cols-1 gap-2 px-4 py-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:gap-6 sm:px-6 hover:bg-[#F4F0E6]/50 transition-colors">
+                  <div className="min-w-0 break-all">
                     <p className="font-mono text-[9px] tracking-widest text-[#66645F] uppercase">{key.replace(/_/g, " ")}</p>
                   </div>
-                  <div className="flex-1">
+                  <div className="min-w-0">
                     <FieldValue value={value} />
                   </div>
                 </div>
@@ -273,7 +274,7 @@ export function ResultsPage() {
 
           {/* Metadata */}
           <div className="ml-auto font-mono text-[9px] text-[#66645F] text-right space-y-0.5">
-            <p>Inference: {cloudResponse.inference_source ?? "—"}</p>
+            <p>Inference: {state.mode === "mock" ? "Synthetic fixture" : (cloudResponse.inference_source ?? "—")}</p>
             <p>Document: {session.documentType} · {session.language.toUpperCase()}</p>
           </div>
         </div>
