@@ -16,9 +16,35 @@ $env:APP_ENV = 'development'
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log
 ```
 
+On Linux, from the cloud-ai directory:
+
+```bash
+APP_ENV=development .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log
+```
+
 GET /health remains available without Gemini. The V1 extraction request
 and response contracts are unchanged. The legacy extraction route remains
 available for local compatibility unless explicitly disabled.
+
+## Environment variables and V1 contract
+
+Create the ignored `cloud-ai/.env` locally. `GEMINI_API_KEY` is the
+standalone server credential and `GEMINI_MODEL` is the configured model.
+Neither belongs in Vite variables. `APP_ENV=development` enables the
+loopback academic routes. `CORS_ORIGINS` defaults to the loopback Vite
+origins. `GEMINI_HTTP_REQUESTS_PER_MINUTE` configures HTTP extraction pacing.
+`GEMINI_BENCHMARK_REQUESTS_PER_MINUTE` is a separate setting for the
+standalone runner. `RUN_GEMINI_INTEGRATION=0` keeps live tests disabled.
+
+`POST /api/v1/extract` accepts exactly `schema_version` (`"1.0"`),
+`document_id` (opaque), `document_type` (`employment_contract`, `invoice`,
+or `cv`), `language` (`fr` or `en`), and `anonymized_text`. Send it
+only after local approval. The response has `document_id`, `status`,
+`document_type`, recursive JSON `extracted_fields`, `warnings`, and
+`inference_source`. Use
+[the approved V1 contract](../shared/interface_contract_v1.md) for response
+semantics and the placeholder vocabulary.
+
 
 ## Deployment boundary
 
@@ -68,4 +94,11 @@ live outputs were preserved. [Scientific report](docs/cloud_ai_evaluation_report
 $env:RUN_GEMINI_INTEGRATION = '0'
 .\.venv\Scripts\python.exe -m pytest -m 'not integration' -q
 .\.venv\Scripts\python.exe scripts/run_benchmark.py dry-run --dataset evaluation_v1_bilingual
+```
+
+On Linux, from the cloud-ai directory:
+
+```bash
+RUN_GEMINI_INTEGRATION=0 .venv/bin/python -m pytest -m 'not integration' -q
+.venv/bin/python scripts/run_benchmark.py dry-run --dataset evaluation_v1_bilingual
 ```
