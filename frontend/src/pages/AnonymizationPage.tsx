@@ -75,7 +75,7 @@ function EntityRow({ entity, onRemove, onReclassify }: {
 }) {
   const c = categoryColor(entity.category);
   return (
-    <div className="grid grid-cols-[120px_minmax(160px,1.5fr)_28px_150px_72px] gap-3 items-center py-2.5 border-b border-[#F4F0E6] last:border-0 text-xs">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:grid-cols-[120px_minmax(0,1.5fr)_28px_150px_72px] gap-3 items-center py-2.5 border-b border-[#F4F0E6] last:border-0 text-xs">
       {/* Category */}
       <select
         aria-label="Change entity category"
@@ -92,7 +92,7 @@ function EntityRow({ entity, onRemove, onReclassify }: {
         "{entity.originalValue}"
       </span>
       {/* Arrow */}
-      <span className="text-[#8E8A82] text-center">→</span>
+      <span className="hidden md:block text-[#8E8A82] text-center">→</span>
       {/* Pseudonym */}
       <span
         className="font-mono text-[9px] px-1.5 py-0.5 border rounded-[2px] justify-self-start"
@@ -183,7 +183,7 @@ export function AnonymizationPage() {
       <div className="mx-auto max-w-7xl px-6 py-8">
 
         {/* ── 3-panel document viewer ───────────────────────── */}
-        <div className="border border-[#E2DDD4] overflow-hidden mb-6" style={{ display: "grid", gridTemplateColumns: "1fr 40px 1fr" }}>
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_40px_minmax(0,1fr)] border border-[#E2DDD4] overflow-hidden mb-6">
 
           {/* Original panel */}
           <div className="bg-[#FFFEF8]">
@@ -204,13 +204,12 @@ export function AnonymizationPage() {
           </div>
 
           {/* Boundary divider */}
-          <div className="bg-[#20201E] flex flex-col items-center justify-center gap-2 py-4 relative">
+          <div className="bg-[#20201E] flex md:flex-col items-center justify-center gap-2 py-2 md:py-4 relative">
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="w-px h-full bg-[#842D42]/30" />
             </div>
             <div
-              className="relative z-10 font-mono text-[7px] tracking-[0.25em] text-[#C3C9AA] uppercase"
-              style={{ writingMode: "vertical-rl" }}
+              className="relative z-10 font-mono text-[8px] tracking-[0.25em] text-[#C3C9AA] uppercase md:[writing-mode:vertical-rl]"
             >
               Privacy boundary
             </div>
@@ -262,7 +261,7 @@ export function AnonymizationPage() {
           </p>
 
           {/* Headers */}
-          <div className="grid grid-cols-[120px_minmax(160px,1.5fr)_28px_150px_72px] gap-3 px-5 py-2 bg-[#FFFEF8] border-b border-[#F4F0E6]">
+          <div className="hidden md:grid grid-cols-[120px_minmax(0,1.5fr)_28px_150px_72px] gap-3 px-5 py-2 bg-[#FFFEF8] border-b border-[#F4F0E6]">
             <span className="font-mono text-[8px] tracking-widest text-[#66645F] uppercase">Category</span>
             <span className="font-mono text-[8px] tracking-widest text-[#66645F] uppercase">Original value</span>
             <span />
@@ -359,7 +358,7 @@ export function AnonymizationPage() {
           )}
             <div className="p-5 bg-[#FFFEF8]">
               <p className="text-sm text-[#66645F] mb-4 max-w-2xl leading-relaxed">
-                {t.privacyLens.approvalWarning}
+                {state.mode === "mock" ? "Review the protected synthetic example before running the local demo." : t.privacyLens.approvalWarning}
               </p>
 
               <label className="flex items-start gap-3 mb-5 p-3.5 bg-[#F4F0E6] border border-[#D8CDBD] cursor-pointer select-none max-w-2xl">
@@ -371,14 +370,16 @@ export function AnonymizationPage() {
                   className="mt-0.5 h-4 w-4 accent-[#842D42] rounded-sm cursor-pointer"
                 />
                 <span className="font-interface text-xs text-[#20201E] leading-relaxed">
-                  I have reviewed the pseudonymized version and explicitly approve transmitting these{" "}
-                  <strong className="font-medium">5 protected V1 payload fields</strong> to Cloud AI.
+                  {state.mode === "mock" ? "I have reviewed this synthetic example and approve running the local demo." : (
+                    <>I have reviewed the pseudonymized version and explicitly approve transmitting these{" "}
+                      <strong className="font-medium">5 protected V1 payload fields</strong> to Cloud AI.</>
+                  )}
                 </span>
               </label>
 
               <div className="flex flex-wrap items-center gap-4">
-                <Button size="lg" loading={submitting} disabled={!confirmed || !editable} onClick={() => submitToCloud(session)}>
-                  {state.error && confirmed ? "Retry extraction" : t.privacyLens.approveBtn} <ChevronRight size={15} />
+                <Button size="lg" loading={submitting} disabled={!confirmed || !editable} onClick={() => { submitToCloud(session); navigate("/extraction"); }}>
+                  {state.error && confirmed ? "Retry extraction" : state.mode === "mock" ? "Approve & run demo" : t.privacyLens.approveBtn} <ChevronRight size={15} />
                 </Button>
                 {submitting && <Button variant="ghost" onClick={cancel}>{t.cancel}</Button>}
                 <div className="font-mono text-[9px] text-[#66645F] space-y-1">
