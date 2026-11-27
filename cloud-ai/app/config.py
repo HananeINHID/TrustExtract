@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     gemini_retry_max_total_duration_seconds: float = Field(default=20.0, ge=0.0, le=120.0)
     # Benchmark and live integration pacing. Six RPM means at least ten seconds apart.
     gemini_benchmark_requests_per_minute: int = Field(default=6, ge=1, le=6)
+    gemini_http_requests_per_minute: int = Field(default=6, ge=1, le=6)
     gemini_request_timeout_ms: int | None = Field(default=None, ge=1000, le=120000)
 
     @property
@@ -39,14 +40,12 @@ class Settings(BaseSettings):
         return bool(self.gemini_api_key.strip() and self.gemini_model.strip())
 
     @property
+    def local_http_gemini_enabled(self) -> bool:
+        return self.app_env.strip().lower() in {"development", "dev", "local", "test", "testing"}
+
+    @property
     def legacy_endpoint_enabled(self) -> bool:
-        """Enable /api/v1/extract/legacy only in explicit non-production dev/test mode."""
-        env = self.app_env.strip().lower()
-        if env == "production":
-            return False
-        if self.enable_legacy_endpoint is not None:
-            return self.enable_legacy_endpoint
-        return env in {"development", "dev", "local", "test", "testing"}
+        return self.local_http_gemini_enabled and self.enable_legacy_endpoint is not False
 
 
 @lru_cache
