@@ -24,6 +24,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from pydantic import ValidationError
+
 from app.config import Settings
 from app.services.gemini_rate_limit import GeminiRateLimiter, is_daily_quota_error, retry_after_seconds
 from app.utils.exceptions import (
@@ -145,10 +147,16 @@ class RetryConfig:
 def _extract_structured_error_info(exc: Exception) -> tuple[int | None, str]:
     """Return ``(code, status)`` from structured SDK error attributes if present."""
     raw_code = getattr(exc, "code", None)
-    code: int | None = raw_code if isinstance(raw_code, int) else None
+    code = raw_code if type(raw_code) is int and 100 <= raw_code <= 599 else None
     raw_status = getattr(exc, "status", None)
     status = raw_status.upper() if isinstance(raw_status, str) else ""
     return code, status
+
+
+def _diagnostic_status(status: str) -> str:
+    if not status:
+        return "none"
+    return status if status in _PERMANENT_STATUSES | _DEFAULT_RETRYABLE_STATUSES else "UNKNOWN"
 
 
 def _is_transient_transport_exception(exc: Exception) -> bool:
@@ -316,8 +324,7 @@ class GeminiService:
                 http_options=http_options,
             )
             logger.info(
-                "Gemini client initialized. Model: %s (key redacted, sdk_retries=disabled).",
-                self._settings.gemini_model,
+                "Gemini client initialized (sdk_retries=disabled).",
             )
         return self._client
 
@@ -440,18 +447,17 @@ class GeminiService:
                         delay,
                         max(0.0, remaining),
                         code,
-                        status or "none",
+                        _diagnostic_status(status),
                     )
                     raise_mapped_error(exc, elapsed_ms)
 
                 logger.warning(
-                    "Transient Gemini failure on attempt %d/%d (type=%s, code=%s, status=%s). "
+                    "Transient Gemini failure on attempt %d/%d (code=%s, status=%s). "
                     "Retrying in %.2fs.",
                     attempt,
                     rc.max_attempts,
-                    type(exc).__name__,
                     code,
-                    status or "none",
+                    _diagnostic_status(status),
                     delay,
                 )
                 if delay > 0:
@@ -468,20 +474,22 @@ class GeminiService:
         try:
             parsed_json = json.loads(raw_json)
         except json.JSONDecodeError as exc:
-            safe_detail = f"{exc.msg} (line {exc.lineno}, col {exc.colno})"
-            raise record_failure(GeminiInvalidJSONError(safe_detail), inference_time_ms, raw_text=raw_json) from None
+            raise record_failure(
+                GeminiInvalidJSONError(line=exc.lineno, column=exc.colno),
+                inference_time_ms, raw_text=raw_json,
+            ) from None
         except ValueError:
             raise record_failure(
-                GeminiInvalidJSONError("malformed JSON payload"), inference_time_ms, raw_text=raw_json
+                GeminiInvalidJSONError(), inference_time_ms, raw_text=raw_json
             ) from None
 
         # --- Pydantic schema validation (never retried; detail sanitized) ---
         try:
             validated = response_schema.model_validate_json(raw_json)
         except Exception as exc:
-            safe_detail = self._sanitize_validation_error(exc)
+            error_count = exc.error_count() if isinstance(exc, ValidationError) else None
             raise record_failure(
-                GeminiSchemaValidationError(response_schema.__name__, safe_detail),
+                GeminiSchemaValidationError(response_schema.__name__, error_count=error_count),
                 inference_time_ms, raw_text=raw_json, parsed_json=parsed_json,
             ) from None
 
@@ -507,22 +515,6 @@ class GeminiService:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _sanitize_validation_error(exc: Exception) -> str:
-        """Extract field locations and error types without echoing document values."""
-        errors_fn = getattr(exc, "errors", None)
-        if callable(errors_fn):
-            try:
-                errs = errors_fn(include_url=False, include_input=False)
-                parts = [
-                    f"{'.'.join(str(p) for p in e.get('loc', ()))}: {e.get('type', 'invalid')}"
-                    for e in errs[:5]
-                ]
-                return "; ".join(parts) if parts else "schema validation failed"
-            except Exception:
-                pass
-        return type(exc).__name__
-
-    @staticmethod
     def _handle_genai_exception(
         exc: Exception,
         inference_time_ms: float,
@@ -538,16 +530,14 @@ class GeminiService:
           not chained into tracebacks.
         """
         code, status = _extract_structured_error_info(exc)
-        exc_type = type(exc).__name__
 
         logger.error(
-            "Gemini API call failed after %.0fms (%d attempt(s)): type=%s code=%s status=%s "
+            "Gemini API call failed after %.0fms (%d attempt(s)): code=%s status=%s "
             "(raw details redacted for security).",
             inference_time_ms,
             attempts,
-            exc_type,
             code,
-            status or "none",
+            _diagnostic_status(status),
         )
 
         # 1. Structured attributes (preferred)
@@ -567,7 +557,7 @@ class GeminiService:
 
         if code in (400, 404) or status in ("INVALID_ARGUMENT", "NOT_FOUND", "FAILED_PRECONDITION"):
             raise TrustExtractError(
-                f"Gemini API rejected the request (code={code or 'unknown'}, status={status or 'invalid'}).",
+                f"Gemini API rejected the request (code={code or 'unknown'}, status={_diagnostic_status(status)}).",
                 status_code=400,
             ) from None
 
@@ -585,6 +575,6 @@ class GeminiService:
 
         # 3. Safe generic fallback
         raise TrustExtractError(
-            f"Gemini API call failed ({exc_type}, code={code or 'unknown'}).",
+            f"Gemini API call failed (code={code or 'unknown'}).",
             status_code=502,
         ) from None
