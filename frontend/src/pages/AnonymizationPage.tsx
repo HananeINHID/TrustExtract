@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, ChevronRight, Eye, EyeOff, Plus, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, Download, Eye, EyeOff, Plus, X } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { useI18n } from "../i18n/index";
 import { hasApprovedPreview, usePipeline } from "../contexts/PipelineContext";
@@ -176,6 +176,11 @@ export function AnonymizationPage() {
                 Demo
               </span>
             )}
+            {state.mode === "real" && (
+              <span className="font-mono text-[9px] border border-[#C3C9AA] text-[#3D4A2A] bg-[#C3C9AA]/20 px-2 py-1 rounded-sm uppercase tracking-widest">
+                Local AI
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -311,6 +316,29 @@ export function AnonymizationPage() {
         </div>
 
         {/* ── Cloud payload inspector ──────────────────────────── */}
+        {session.downloadUrl && session.processingMode === "local" && (
+          <div className="mb-6 p-5 border border-[#C3C9AA] bg-[#C3C9AA]/10">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div>
+                <p className="font-mono text-[9px] tracking-[0.2em] text-[#3D4A2A] uppercase mb-1">
+                  PDF anonymisé disponible
+                </p>
+                <p className="text-xs text-[#66645F]">
+                  Le document a été anonymisé localement par XLM-RoBERTa. Téléchargez le PDF anonymisé ci-dessous.
+                </p>
+              </div>
+              <a
+                href={session.downloadUrl}
+                download="document_anonymise.pdf"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-interface border border-[#842D42] text-[#842D42] bg-[#F5EEF0] hover:bg-[#EDD8DE] transition-colors rounded-sm"
+              >
+                <Download size={14} />
+                Télécharger le PDF anonymisé
+              </a>
+            </div>
+          </div>
+        )}
+
         <div className="mb-6">
           <button
             onClick={() => setShowPayload(!showPayload)}

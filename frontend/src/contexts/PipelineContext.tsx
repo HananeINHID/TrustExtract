@@ -3,6 +3,7 @@ import type { PipelineState, PipelineStage, DocumentSession, ExtractionResponse,
 import { UnsupportedLocalFileError, type LocalDocumentInput, type LocalDocumentProcessor } from "../services/localDocuments";
 import { addSensitiveValue, renderPseudonyms } from "../privacy/reviewSpans";
 import { runMockPipeline, runMockCloudExtraction, extractDocument, buildExtractionPayload, reconstructValues } from "../services/api";
+import { getLastLocalResult } from "../services/localApiAdapter";
 
 type Review = Pick<DocumentSession, "sessionId" | "revision">;
 type Job =
@@ -164,12 +165,16 @@ export function PipelineProvider({ children, localProcessor }: {
           const { originalText, spans } = await localProcessor(input, signal);
           if (signal.aborted) return;
           if (!originalText.trim()) throw new Error("No text was found.");
-          const documentId = crypto.randomUUID();
+          const localResult = getLastLocalResult();
+          const documentId = localResult?.sessionId ?? crypto.randomUUID();
+          const preview = renderPseudonyms(originalText, spans);
           session = {
             documentId, sessionId: documentId, revision: 0,
             documentType: input.documentType, language: input.language, originalText,
-            ...renderPseudonyms(originalText, spans), approval: null, approvalInvalidated: false,
+            ...preview, approval: null, approvalInvalidated: false,
             origin: "local",
+            downloadUrl: localResult?.downloadUrl,
+            processingMode: "local",
           };
         }
         if (!signal.aborted) dispatch({ type: "SESSION", job: current, session });
