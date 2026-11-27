@@ -1,3 +1,4 @@
+
 // V1 Cloud API Contract — matches cloud-ai/app/schemas/request.py and response.py exactly.
 // Do NOT add fields. Do NOT send original_text, mapping, entities, original_values, or privacy_mask.
 
@@ -65,13 +66,17 @@ export interface DocumentSession {
   documentId: string;
   documentType: DocumentType;
   language: Language;
-  originalText: string;        // NEVER leaves this machine
+  originalText: string;
   pseudonymizedText: string;
   entities: DetectedEntity[];
-  mappingTable: Record<string, string>; // pseudonym → original — NEVER leaves
+  mappingTable: Record<string, string>;
   userApproved: boolean;
   approvedAt?: string;
   approvalInvalidated: boolean;
+
+  // Informations du traitement Python local
+  downloadUrl?: string;
+  processingMode?: "local" | "mock";
 }
 
 export type PipelineStage =
