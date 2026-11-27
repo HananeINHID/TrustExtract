@@ -19,7 +19,7 @@ export function UploadPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { startMockPipeline, startLocalPipeline, reset, cancel, state } = usePipeline();
+  const { startMockPipeline, startLocalPipeline, reset, cancel, setMode, state } = usePipeline();
   const [dragging, setDragging] = useState(false);
   const [docType, setDocType] = useState<DocumentType | "">("");
   const [lang, setLang] = useState<Language | "">("");
@@ -34,9 +34,10 @@ export function UploadPage() {
     if (searchParams.get("demo") === "1" && !autoStarted.current) {
       autoStarted.current = true;
       requested.current = true;
+      setMode("mock");
       startMockPipeline(MOCK_FIXTURE_IDS.FR_CONTRACT);
     }
-  }, [searchParams, startMockPipeline]);
+  }, [searchParams, setMode, startMockPipeline]);
 
   useEffect(() => {
     if (requested.current && state.stage === "awaiting_approval" && state.session) {
@@ -81,7 +82,7 @@ export function UploadPage() {
       {/* Demo shortcuts */}
       <div className="mb-10 p-5 bg-[#F4F0E6] border border-[#E2DDD4] rounded-sm">
         <div className="flex items-center gap-3 mb-4">
-          <Badge tone="demo">{t.demoMode}</Badge>
+          <Badge tone={state.mode === "mock" ? "demo" : "local"}>{state.mode === "mock" ? "Mock Mode" : "Real Mode"}</Badge>
           <p className="text-sm text-[#66645F]">{t.newCase.tryDemo}</p>
         </div>
         {state.mode === "real" && (
@@ -110,19 +111,19 @@ export function UploadPage() {
         onClick={() => fileRef.current?.click()}
       >
         <Upload size={32} className="text-[#842D42] mb-4" />
-        <p className="font-editorial text-xl font-light text-[#20201E] mb-2">{file ? file.name : t.newCase.dropzone}</p>
+        <p className="font-editorial text-xl font-light text-[#20201E] mb-2 break-all">{file ? file.name : t.newCase.dropzone}</p>
         <p className="text-[#66645F] text-sm mb-4">{t.newCase.dropzoneOr}</p>
         <Button variant="secondary" size="sm" onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}>
           {t.newCase.browse}
         </Button>
         <p className="text-xs text-[#66645F] mt-4">{t.newCase.supported}</p>
-        <input ref={fileRef} type="file" accept=".pdf,.docx,.txt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) selectFile(f); }} />
+        <input ref={fileRef} type="file" aria-label={t.newCase.browse} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) selectFile(f); }} />
       </div>
 
       {/* Document type */}
       <div className="mb-6">
         <p className="font-mono text-xs tracking-widest text-[#66645F] uppercase mb-3">{t.newCase.docType}</p>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {DOC_TYPES.map(({ type, icon: Icon, labelKey }) => (
             <button
               key={type}
