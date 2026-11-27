@@ -1,135 +1,211 @@
-import {
-  createContext,
-  useContext,
-  useReducer,
-  useCallback,
-  type ReactNode,
-} from "react";
-import type { PipelineState, PipelineStage, DocumentSession, ExtractionResponse } from "../types/contracts";
-import {
-  runMockPipeline,
-  runMockCloudExtraction,
-  extractDocument,
-  reconstructValues,
-} from "../services/api";
+import { createContext, useContext, useReducer, useEffect, type ReactNode } from "react";
+import type { PipelineState, PipelineStage, DocumentSession, ExtractionResponse, PseudonymCategory } from "../types/contracts";
+import { UnsupportedLocalFileError, type LocalDocumentInput, type LocalDocumentProcessor } from "../services/localDocuments";
+import { addSensitiveValue, renderPseudonyms } from "../privacy/reviewSpans";
+import { runMockPipeline, runMockCloudExtraction, extractDocument, buildExtractionPayload, reconstructValues } from "../services/api";
+
+type Review = Pick<DocumentSession, "sessionId" | "revision">;
+type Job =
+  | { kind: "fixture"; fixtureId: string }
+  | { kind: "local"; input: LocalDocumentInput }
+  | { kind: "extract"; session: DocumentSession; mode: PipelineState["mode"] };
 
 type Action =
-  | { type: "SET_STAGE"; stage: PipelineStage }
-  | { type: "SET_SESSION"; session: DocumentSession }
-  | { type: "SET_CLOUD_RESPONSE"; response: ExtractionResponse }
-  | { type: "SET_ERROR"; error: string }
-  | { type: "APPROVE" }
-  | { type: "INVALIDATE_APPROVAL" }
+  | { type: "FIXTURE"; fixtureId: string }
+  | { type: "LOCAL"; input: LocalDocumentInput; available: boolean }
+  | { type: "STAGE"; job: Job; stage: PipelineStage }
+  | { type: "SESSION"; job: Job; session: DocumentSession }
+  | { type: "RESPONSE"; job: Job; response: ExtractionResponse }
+  | { type: "ERROR"; job: Job; error: string }
+  | { type: "CONFIRM"; review: Review; checked: boolean; at: string }
+  | { type: "ADD"; review: Review; category: PseudonymCategory; value: string }
+  | { type: "REMOVE"; review: Review; id: string }
+  | { type: "RECLASSIFY"; review: Review; id: string; category: PseudonymCategory }
+  | { type: "SUBMIT"; review: Review }
+  | { type: "CANCEL" }
   | { type: "RESET" }
-  | { type: "SET_MODE"; mode: "mock" | "real" };
+  | { type: "MODE"; mode: PipelineState["mode"] };
 
-function reducer(state: PipelineState, action: Action): PipelineState {
+type State = PipelineState & { job: Job | null };
+const initial: State = { stage: "idle", session: null, cloudResponse: null, error: null, mode: "mock", job: null };
+
+function invalidate(session: DocumentSession): DocumentSession {
+  return { ...session, approval: null, approvalInvalidated: session.approval !== null || session.approvalInvalidated };
+}
+
+export function hasApprovedPreview(session: DocumentSession): boolean {
+  const { approval } = session;
+  if (!approval || approval.revision !== session.revision) return false;
+  const payload = buildExtractionPayload(session);
+  return Object.entries(payload).every(([key, value]) => approval.payload[key as keyof typeof payload] === value);
+}
+
+function reducer(state: State, action: Action): State {
+  if ("job" in action && state.job !== action.job) return state;
+  const session = state.session;
+  if ("review" in action && (!session || session.sessionId !== action.review.sessionId ||
+      session.revision !== action.review.revision ||
+      (state.stage !== "awaiting_approval" && !(action.type === "CONFIRM" && !action.checked &&
+        state.job?.kind === "extract")))) return state;
+
   switch (action.type) {
-    case "SET_STAGE":
-      return { ...state, stage: action.stage, error: null };
-    case "SET_SESSION":
-      return { ...state, session: action.session };
-    case "SET_CLOUD_RESPONSE":
-      return { ...state, cloudResponse: action.response, stage: "complete" };
-    case "SET_ERROR":
-      return { ...state, stage: "error", error: action.error };
-    case "APPROVE":
-      if (!state.session) return state;
-      return {
-        ...state,
-        session: {
-          ...state.session,
-          userApproved: true,
-          approvedAt: new Date().toISOString(),
-          approvalInvalidated: false,
-        },
-      };
-    case "INVALIDATE_APPROVAL":
-      if (!state.session) return state;
-      return {
-        ...state,
-        session: { ...state.session, userApproved: false, approvalInvalidated: true },
-      };
+    case "FIXTURE":
+      return { ...initial, mode: state.mode, stage: "importing", job: { kind: "fixture", fixtureId: action.fixtureId } };
+    case "LOCAL":
+      if (state.mode !== "real" || !action.available) {
+        return { ...initial, mode: state.mode, stage: "error", error: state.mode === "mock"
+          ? "Mock Mode only processes the built-in synthetic examples. Switch to Real Mode to analyze a file."
+          : "Local AI is unavailable in this build. This file has not been processed or uploaded." };
+      }
+      return { ...initial, mode: state.mode, stage: "importing", job: { kind: "local", input: action.input } };
+    case "STAGE":
+      return { ...state, stage: action.stage };
+    case "SESSION":
+      return { ...state, job: null, session: action.session, stage: "awaiting_approval" };
+    case "RESPONSE":
+      return { ...state, job: null, cloudResponse: action.response, stage: "complete" };
+    case "ERROR":
+      return { ...state, job: null, error: action.error, stage: session ? "awaiting_approval" : "error" };
+    case "CONFIRM":
+      if (!session) return state;
+      if (!action.checked) {
+        return { ...state, job: null, stage: "awaiting_approval", error: null,
+          session: { ...invalidate(session), approvalInvalidated: false } };
+      }
+      return { ...state, session: { ...session, approvalInvalidated: false, approval: {
+        revision: session.revision, payload: buildExtractionPayload(session), approvedAt: action.at,
+      } } };
+    case "ADD":
+    case "REMOVE":
+    case "RECLASSIFY": {
+      if (!session) return state;
+      try {
+        const preview = action.type === "ADD"
+          ? addSensitiveValue(session.originalText, session.entities, action.category, action.value)
+          : renderPseudonyms(session.originalText, action.type === "REMOVE"
+            ? session.entities.filter(entity => entity.id !== action.id)
+            : session.entities.map(entity => entity.id === action.id
+              ? { ...entity, category: action.category, source: "manual" }
+              : entity));
+        return { ...state, error: null, session: {
+          ...invalidate(session), ...preview, revision: session.revision + 1,
+        } };
+      } catch (error) {
+        return { ...state, error: error instanceof Error ? error.message : "The preview could not be updated." };
+      }
+    }
+    case "SUBMIT":
+      if (!session || !hasApprovedPreview(session) || state.job) return state;
+      return { ...state, error: null, stage: "transmitting", job: { kind: "extract", session, mode: state.mode } };
+    case "CANCEL":
+      if (!state.job) return state;
+      return session
+        ? { ...state, job: null, session: invalidate(session), stage: "awaiting_approval",
+            error: "Extraction canceled locally. Review and approve the preview before retrying." }
+        : { ...initial, mode: state.mode };
     case "RESET":
-      return { stage: "idle", session: null, cloudResponse: null, error: null, mode: state.mode };
-    case "SET_MODE":
-      return { ...state, mode: action.mode };
-    default:
-      return state;
+      return { ...initial, mode: state.mode };
+    case "MODE":
+      return state.mode === action.mode ? state : { ...initial, mode: action.mode };
   }
 }
 
-const initial: PipelineState = {
-  stage: "idle",
-  session: null,
-  cloudResponse: null,
-  error: null,
-  mode: "mock",
-};
-
 interface PipelineContextValue {
   state: PipelineState;
-  startMockPipeline: (fixtureId: string) => Promise<void>;
-  approve: () => void;
-  submitToCloud: () => Promise<void>;
+  startMockPipeline: (fixtureId: string) => void;
+  startLocalPipeline: (input: LocalDocumentInput) => void;
+  setApproval: (review: Review, checked: boolean) => void;
+  addEntity: (review: Review, category: PseudonymCategory, value: string) => void;
+  removeEntity: (review: Review, id: string) => void;
+  reclassifyEntity: (review: Review, id: string, category: PseudonymCategory) => void;
+  submitToCloud: (review: Review) => void;
+  cancel: () => void;
   reset: () => void;
-  setMode: (m: "mock" | "real") => void;
+  setMode: (mode: PipelineState["mode"]) => void;
   reconstructed: Record<string, import("../types/contracts").JsonValue> | null;
 }
 
 const PipelineContext = createContext<PipelineContextValue | null>(null);
 
-export function PipelineProvider({ children }: { children: ReactNode }) {
+export function PipelineProvider({ children, localProcessor }: {
+  children: ReactNode;
+  localProcessor?: LocalDocumentProcessor;
+}) {
   const [state, dispatch] = useReducer(reducer, initial);
+  const { job } = state;
 
-  const startMockPipeline = useCallback(async (fixtureId: string) => {
-    dispatch({ type: "RESET" });
-    dispatch({ type: "SET_STAGE", stage: "importing" });
-    try {
-      const session = await runMockPipeline(fixtureId, (s) =>
-        dispatch({ type: "SET_STAGE", stage: s as PipelineStage }),
-      );
-      dispatch({ type: "SET_SESSION", session });
-    } catch (e) {
-      dispatch({ type: "SET_ERROR", error: String(e) });
-    }
-  }, []);
+  useEffect(() => {
+    if (!job) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const stage = (value: PipelineStage) => {
+      if (!signal.aborted) dispatch({ type: "STAGE", job, stage: value });
+    };
 
-  const approve = useCallback(() => {
-    dispatch({ type: "APPROVE" });
-  }, []);
-
-  const submitToCloud = useCallback(async () => {
-    if (!state.session) return;
-    dispatch({ type: "SET_STAGE", stage: "transmitting" });
-    try {
-      let response: ExtractionResponse;
-      if (state.mode === "mock") {
-        response = await runMockCloudExtraction(state.session);
-      } else {
-        dispatch({ type: "SET_STAGE", stage: "transmitting" });
-        response = await extractDocument(state.session, state.session.userApproved);
+    async function run(current: Job) {
+      try {
+        if (current.kind === "extract") {
+          const { session, mode } = current;
+          if (!session.approval) return;
+          stage("extracting_structured");
+          const response = mode === "mock"
+            ? await runMockCloudExtraction(session, signal)
+            : await extractDocument(session.approval.payload, signal);
+          if (!signal.aborted) dispatch({ type: "RESPONSE", job: current, response });
+          return;
+        }
+        let session: DocumentSession;
+        if (current.kind === "fixture") {
+          session = await runMockPipeline(current.fixtureId, stage, signal);
+        } else {
+          if (!localProcessor) throw new Error("Local processing is unavailable.");
+          stage("extracting_text");
+          const { input } = current;
+          const { originalText, spans } = await localProcessor(input, signal);
+          if (signal.aborted) return;
+          if (!originalText.trim()) throw new Error("No text was found.");
+          const documentId = crypto.randomUUID();
+          session = {
+            documentId, sessionId: documentId, revision: 0,
+            documentType: input.documentType, language: input.language, originalText,
+            ...renderPseudonyms(originalText, spans), approval: null, approvalInvalidated: false,
+            origin: "local",
+          };
+        }
+        if (!signal.aborted) dispatch({ type: "SESSION", job: current, session });
+      } catch (error) {
+        if (signal.aborted) return;
+        dispatch({ type: "ERROR", job: current, error: current.kind === "local"
+          ? (error instanceof UnsupportedLocalFileError
+            ? "The Local AI adapter does not support this file type. Nothing was uploaded."
+            : "Local processing failed. Check that your file is supported and try again. Nothing was uploaded.")
+          : error instanceof Error ? error.message : "The operation failed. Please retry." });
       }
-      dispatch({ type: "SET_STAGE", stage: "reconstructing" });
-      await new Promise(r => setTimeout(r, 300));
-      dispatch({ type: "SET_CLOUD_RESPONSE", response });
-    } catch (e) {
-      dispatch({ type: "SET_ERROR", error: String(e) });
     }
-  }, [state.session, state.mode]);
 
-  const reset = useCallback(() => dispatch({ type: "RESET" }), []);
-  const setMode = useCallback((m: "mock" | "real") => dispatch({ type: "SET_MODE", mode: m }), []);
+    // Strict Mode can dispose an effect before any network request starts.
+    queueMicrotask(() => { if (!signal.aborted) void run(job); });
+    return () => controller.abort();
+  }, [job, localProcessor]);
 
-  const reconstructed =
-    state.cloudResponse && state.session
-      ? reconstructValues(state.cloudResponse.extracted_fields, state.session.mappingTable)
-      : null;
+  const reconstructed = state.cloudResponse && state.session
+    ? reconstructValues(state.cloudResponse.extracted_fields, state.session.mappingTable)
+    : null;
 
   return (
-    <PipelineContext.Provider
-      value={{ state, startMockPipeline, approve, submitToCloud, reset, setMode, reconstructed }}
-    >
+    <PipelineContext.Provider value={{
+      state, reconstructed,
+      startMockPipeline: fixtureId => dispatch({ type: "FIXTURE", fixtureId }),
+      startLocalPipeline: input => dispatch({ type: "LOCAL", input, available: Boolean(localProcessor) }),
+      setApproval: (review, checked) => dispatch({ type: "CONFIRM", review, checked, at: new Date().toISOString() }),
+      addEntity: (review, category, value) => dispatch({ type: "ADD", review, category, value }),
+      removeEntity: (review, id) => dispatch({ type: "REMOVE", review, id }),
+      reclassifyEntity: (review, id, category) => dispatch({ type: "RECLASSIFY", review, id, category }),
+      submitToCloud: review => dispatch({ type: "SUBMIT", review }),
+      cancel: () => dispatch({ type: "CANCEL" }),
+      reset: () => dispatch({ type: "RESET" }),
+      setMode: mode => dispatch({ type: "MODE", mode }),
+    }}>
       {children}
     </PipelineContext.Provider>
   );

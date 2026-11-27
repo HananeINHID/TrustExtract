@@ -67,7 +67,7 @@ def _get_v1_client(mock_svc: MagicMock | None = None) -> TestClient:
     app.dependency_overrides[get_settings] = lambda: _make_settings()
     if mock_svc is not None:
         app.dependency_overrides[get_gemini_service] = lambda: mock_svc
-    client = TestClient(app, raise_server_exceptions=False)
+    client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000), raise_server_exceptions=False)
     return client
 
 
@@ -360,7 +360,7 @@ class TestExceptionAndLogSafety:
 
         try:
             with caplog.at_level(logging.DEBUG, logger="trustextract.cloud"):
-                client = TestClient(app, raise_server_exceptions=False)
+                client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000), raise_server_exceptions=False)
                 client.post("/api/v1/extract", json=_VALID_V1_PAYLOAD)
         finally:
             app.dependency_overrides.pop(get_settings, None)

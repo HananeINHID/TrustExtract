@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000))
 
 
 def test_models_requires_configuration(unconfigured_client) -> None:

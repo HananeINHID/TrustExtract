@@ -20,9 +20,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import subprocess
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -33,9 +35,11 @@ from app.config import Settings, get_settings
 from app.pipelines.extraction import _DOCUMENT_TYPE_REGISTRY, run_extraction
 from app.pipelines.validation import check_pseudonym_integrity
 from app.schemas.request import SUPPORTED_DOCUMENT_TYPES_V1, SUPPORTED_LANGUAGES_V1
+from app.services.gemini_rate_limit import GeminiRateLimiter
 from app.services.gemini_service import GeminiService, get_prompt
 from app.utils.exceptions import (
     GeminiAuthenticationError,
+    GeminiDailyQuotaExceededError,
     GeminiEmptyResponseError,
     GeminiInvalidJSONError,
     GeminiNotConfiguredError,
@@ -57,9 +61,15 @@ ExecutionMode = Literal["dry_run", "mock", "live"]
 
 _CLOUD_AI_ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_DATASETS_DIR = _CLOUD_AI_ROOT / "datasets" / "synthetic"
+_EVALUATION_DATASETS_DIR = _CLOUD_AI_ROOT / "datasets" / "evaluation"
+_GROUND_TRUTH_DIR = _CLOUD_AI_ROOT / "datasets" / "ground_truth"
 _PROMPTS_DIR = _CLOUD_AI_ROOT / "app" / "prompts"
 
-AVAILABLE_DATASETS: tuple[str, ...] = ("employment_contracts", "smoke_bilingual")
+AVAILABLE_DATASETS: tuple[str, ...] = (
+    "employment_contracts",
+    "smoke_bilingual",
+    "evaluation_v1_bilingual",
+)
 
 
 @dataclass(frozen=True)
@@ -75,6 +85,11 @@ class BenchmarkDocument:
     input_text: str
     expected: dict[str, Any]
     dataset_sha256: str
+    difficulty: str | None = None
+    frozen_dataset_version: str | None = None
+    frozen_dataset_sha256: str | None = None
+    ground_truth_version: str | None = None
+    ground_truth_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -172,6 +187,97 @@ def load_benchmark_dataset(
             )
         return docs
 
+    if dataset_name == "evaluation_v1_bilingual":
+        # 60-document frozen held-out bilingual benchmark (Missions 2 & 3).
+        eval_dir = _EVALUATION_DATASETS_DIR
+        gt_dir = _GROUND_TRUTH_DIR
+        manifest_path = eval_dir / "manifest.json"
+        freeze_path = gt_dir / "freeze_manifest.json"
+        gt_path = gt_dir / "evaluation_v1_bilingual.json"
+
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        freeze_manifest = json.loads(freeze_path.read_text(encoding="utf-8"))
+        gt_bytes = gt_path.read_bytes()
+        gt_hash = hashlib.sha256(gt_bytes).hexdigest()
+        expected_gt_hash = freeze_manifest["ground_truth_sha256"]
+        if gt_hash != expected_gt_hash:
+            raise ValueError(
+                f"Ground-truth SHA-256 mismatch for '{gt_path.name}': "
+                f"freeze_manifest={expected_gt_hash!r}, actual={gt_hash!r}."
+            )
+        ground_truth = json.loads(gt_bytes)
+
+        file_order = [
+            "employment_contracts_fr.json",
+            "employment_contracts_en.json",
+            "invoices_fr.json",
+            "invoices_en.json",
+            "cvs_fr.json",
+            "cvs_en.json",
+        ]
+        docs = []
+        raw_items_in_order: list[dict[str, Any]] = []
+        for fname in file_order:
+            fpath = eval_dir / fname
+            file_bytes = fpath.read_bytes()
+            file_hash = hashlib.sha256(file_bytes).hexdigest()
+            expected_hash = manifest["files"][fname]["sha256"]
+            frozen_file_hash = freeze_manifest["dataset_files"][fname]["sha256"]
+            if file_hash != expected_hash or file_hash != frozen_file_hash:
+                raise ValueError(
+                    f"SHA-256 mismatch for '{fname}': "
+                    f"manifest={expected_hash!r}, freeze={frozen_file_hash!r}, actual={file_hash!r}."
+                )
+            items = json.loads(file_bytes)
+            raw_items_in_order.extend(items)
+            for item in items:
+                sample_id = str(item["sample_id"])
+                if sample_id not in ground_truth:
+                    raise ValueError(
+                        f"Missing ground-truth annotation for sample_id '{sample_id}'."
+                    )
+                gt_entry = ground_truth[sample_id]
+                if (
+                    gt_entry["document_type"] != item["document_type"]
+                    or gt_entry["language"] != item["language"]
+                    or gt_entry["difficulty"] != item["difficulty"]
+                    or item["dataset_version"] != freeze_manifest["dataset_version"]
+                    or manifest["dataset_version"] != freeze_manifest["dataset_version"]
+                ):
+                    raise ValueError(
+                        f"Ground-truth metadata mismatch for sample_id '{sample_id}'."
+                    )
+                # Map sample_id -> document_id.
+                # Keep difficulty and version as local metadata — never sent to Gemini.
+                docs.append(
+                    BenchmarkDocument(
+                        dataset_name="evaluation_v1_bilingual",
+                        dataset_version="v1",
+                        dataset_role="held_out_benchmark",
+                        document_id=sample_id,
+                        document_type=str(item["document_type"]),
+                        language=str(item["language"]),
+                        input_text=str(item["anonymized_text"]),
+                        expected=dict(gt_entry["expected"]),
+                        dataset_sha256=file_hash,
+                        difficulty=item["difficulty"],
+                        frozen_dataset_version=freeze_manifest["dataset_version"],
+                        frozen_dataset_sha256=freeze_manifest["dataset_sha256"],
+                        ground_truth_version=freeze_manifest["ground_truth_version"],
+                        ground_truth_sha256=gt_hash,
+                    )
+                )
+
+        canonical_hash = _sha256_text(
+            json.dumps(raw_items_in_order, sort_keys=True, ensure_ascii=False)
+        )
+        if canonical_hash != freeze_manifest["dataset_sha256"]:
+            raise ValueError(
+                f"Aggregate dataset SHA-256 mismatch: "
+                f"freeze_manifest={freeze_manifest['dataset_sha256']!r}, actual={canonical_hash!r}."
+            )
+        return docs
+
     raise ValueError(
         f"Unknown benchmark dataset '{dataset_name}'. "
         f"Supported: {', '.join(AVAILABLE_DATASETS)}."
@@ -212,6 +318,16 @@ def validate_datasets(
 
 def _default_mock_predictor(doc: BenchmarkDocument, _repetition: int) -> MockPrediction:
     """Default deterministic mock returning a clean schema-shaped copy of expected."""
+    if not doc.expected:
+        # No ground truth yet (e.g. evaluation_v1_bilingual before Mission 3).
+        # Return an error so the runner records it cleanly rather than crashing.
+        return MockPrediction(
+            predicted=None,
+            error=GeminiSchemaValidationError(
+                "No ground truth available for mock prediction; "
+                "run Mission 3 to generate expected values."
+            ),
+        )
     schema_cls, _ = _DOCUMENT_TYPE_REGISTRY[doc.document_type]
     # Adapt smoke_bilingual *_contains keys into list fields when validating schema
     adapted: dict[str, Any] = {}
@@ -232,6 +348,8 @@ def _classify_error(exc: Exception) -> tuple[str, bool, bool, bool]:
     """Map an exception to ``(error_category, api_available, json_valid, schema_valid)``."""
     if isinstance(exc, GeminiServiceUnavailableError):
         return ("availability_error", False, False, False)
+    if isinstance(exc, GeminiDailyQuotaExceededError):
+        return ("daily_quota_exhausted", False, False, False)
     if isinstance(exc, GeminiQuotaExceededError):
         return ("quota_error", False, False, False)
     if isinstance(exc, GeminiAuthenticationError):
@@ -247,6 +365,19 @@ def _classify_error(exc: Exception) -> tuple[str, bool, bool, bool]:
     if isinstance(exc, GeminiSchemaValidationError):
         return ("schema_validation_error", True, True, False)
     return ("unexpected_error", False, False, False)
+
+
+def _redact_prediction(value: Any, api_key: str) -> Any:
+    """Remove credential-like strings from model output before scoring or export."""
+    if isinstance(value, str):
+        if api_key:
+            value = value.replace(api_key, "[REDACTED]")
+        return re.sub(r"AIza[0-9A-Za-z_-]{35}", "[REDACTED]", value)
+    if isinstance(value, dict):
+        return {_redact_prediction(k, api_key): _redact_prediction(v, api_key) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redact_prediction(item, api_key) for item in value]
+    return value
 
 
 class BenchmarkRunner:
@@ -299,7 +430,14 @@ class BenchmarkRunner:
                 "Live Gemini inference requires explicit opt-in (allow_live=True)."
             )
         if self._gemini_service is not None:
-            model_id = self.config.model_id or self._gemini_service.settings.gemini_model
+            svc_settings = getattr(self._gemini_service, "settings", None) or getattr(
+                self._gemini_service, "_settings", None
+            )
+            svc_model = getattr(svc_settings, "gemini_model", "") if svc_settings else ""
+            fallback_model = self._settings.gemini_model if self._settings else ""
+            if self.config.model_id and svc_model and self.config.model_id != svc_model:
+                raise ValueError("Benchmark model override differs from injected service model.")
+            model_id = svc_model or self.config.model_id or fallback_model
             return self._gemini_service, model_id
 
         base_settings = self._settings or get_settings()
@@ -307,12 +445,19 @@ class BenchmarkRunner:
             effective = base_settings.model_copy(update={"gemini_model": self.config.model_id})
         else:
             effective = base_settings
-        svc = GeminiService(effective)
+        svc = GeminiService(
+            effective, rate_limiter=GeminiRateLimiter(effective.gemini_benchmark_requests_per_minute)
+        )
         svc.require_configured()
         return svc, effective.gemini_model
 
     def run(self) -> EvaluationReport:
         """Execute the configured benchmark and return a complete report."""
+        started_at = datetime.now(timezone.utc).isoformat()
+        git = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=_CLOUD_AI_ROOT,
+            capture_output=True, text=True, check=False,
+        )
         docs = self.select_documents()
         eval_cfg = EvaluationConfig(normalization=self.config.normalization)
 
@@ -328,10 +473,15 @@ class BenchmarkRunner:
         else:
             active_model = self.config.model_id or "dry-run-none"
 
+        live_settings = live_svc._settings if live_svc is not None else None
+        api_key = live_settings.gemini_api_key.strip() if live_settings is not None else ""
         results: list[DocumentEvaluationResult] = []
         dry_run_checks: list[dict[str, Any]] = []
 
+        stop_reason = None
         for rep in range(1, self.config.repetitions + 1):
+            if stop_reason:
+                break
             for doc in docs:
                 prompt_hash = prompt_hashes[doc.document_type]
                 if self.config.mode == "dry_run":
@@ -341,11 +491,16 @@ class BenchmarkRunner:
                         (k[: -len("_contains")] if k.endswith("_contains") else k): v
                         for k, v in doc.expected.items()
                     }
-                    schema_ok = True
-                    try:
-                        schema_cls.model_validate(adapted)
-                    except Exception:
-                        schema_ok = False
+                    # Skip expected-schema validation when ground truth is absent
+                    # (empty expected dict means Mission 3 has not run yet).
+                    if not adapted:
+                        schema_ok = True  # No ground truth to validate — not an error.
+                    else:
+                        schema_ok = True
+                        try:
+                            schema_cls.model_validate(adapted)
+                        except Exception:
+                            schema_ok = False
 
                     dry_run_checks.append(
                         {
@@ -486,13 +641,14 @@ class BenchmarkRunner:
                         pseudonymized_text=doc.input_text,
                         gemini_service=live_svc,
                     )
+                    fields = _redact_prediction(pipeline_res.to_dict(), api_key)
                     results.append(
                         evaluate_document(
                             document_id=doc.document_id,
                             document_type=doc.document_type,
                             language=doc.language,
                             expected=doc.expected,
-                            predicted=pipeline_res.to_dict(),
+                            predicted=fields,
                             source_text=doc.input_text,
                             config=eval_cfg,
                             dataset_name=doc.dataset_name,
@@ -504,15 +660,22 @@ class BenchmarkRunner:
                             json_valid=True,
                             schema_valid=True,
                             latency_ms=pipeline_res.inference_time_ms,
-                            attempts=1,
+                            attempts=pipeline_res.attempts,
                             error_category="none",
                             dataset_sha256=doc.dataset_sha256,
                             prompt_sha256=prompt_hash,
                             model_id=active_model,
                         )
                     )
+                    results[-1].rate_limit_wait_ms = pipeline_res.rate_limit_wait_ms
+                    raw_text = pipeline_res.raw_json
+                    parsed = pipeline_res.parsed_json
+                    if doc.frozen_dataset_sha256 is not None:
+                        results[-1].validated_extracted_fields = fields
                 except Exception as exc:
-                    elapsed_ms = (time.monotonic() - t0) * 1000.0
+                    elapsed_ms = getattr(exc, "inference_time_ms", None)
+                    if elapsed_ms is None:
+                        elapsed_ms = (time.monotonic() - t0) * 1000.0
                     err_cat, avail, json_ok, schema_ok = _classify_error(exc)
                     results.append(
                         evaluate_document(
@@ -532,7 +695,7 @@ class BenchmarkRunner:
                             json_valid=json_ok,
                             schema_valid=schema_ok,
                             latency_ms=elapsed_ms,
-                            attempts=1,
+                            attempts=getattr(exc, "inference_attempts", 0),
                             error_category=err_cat,
                             dataset_sha256=doc.dataset_sha256,
                             prompt_sha256=prompt_hash,
@@ -540,11 +703,64 @@ class BenchmarkRunner:
                         )
                     )
 
+                    results[-1].rate_limit_wait_ms = getattr(exc, "rate_limit_wait_ms", 0.0)
+                    if isinstance(exc, GeminiQuotaExceededError):
+                        stop_reason = err_cat
+                    raw_text = getattr(exc, "raw_model_text", None)
+                    parsed = getattr(exc, "parsed_json", None)
+                    if doc.frozen_dataset_sha256 is not None and err_cat in {
+                        "invalid_json", "schema_validation_error", "empty_response",
+                    }:
+                        results[-1].validation_error = _redact_prediction(exc.message, api_key)
+
+                # Only the verified synthetic corpus is eligible for raw exports.
+                if doc.frozen_dataset_sha256 is not None:
+                    safe_parsed = _redact_prediction(parsed, api_key)
+                    results[-1].parsed_json = safe_parsed
+                    if safe_parsed == parsed:
+                        results[-1].raw_model_text = _redact_prediction(raw_text, api_key)
+
+                if stop_reason:
+                    break
+
+        by_document = {(doc.dataset_name, doc.document_id): doc for doc in docs}
+        for result in results:
+            result.difficulty = by_document[result.dataset_name, result.document_id].difficulty
+
+        dataset_artifacts = {
+            doc.dataset_name: {
+                "dataset_version": doc.frozen_dataset_version or doc.dataset_version,
+                "dataset_sha256": doc.frozen_dataset_sha256 or doc.dataset_sha256,
+                "ground_truth_version": doc.ground_truth_version,
+                "ground_truth_sha256": doc.ground_truth_sha256,
+            }
+            for doc in docs
+        }
         metadata: dict[str, Any] = {
             "mode": self.config.mode,
+            "started_at_utc": started_at,
+            "git_commit": git.stdout.strip() if git.returncode == 0 else None,
+            "dataset_artifacts": dataset_artifacts,
+            "benchmark_configuration": {
+                "allow_live": self.config.allow_live,
+                "normalization": asdict(self.config.normalization),
+                "mock_predictor": (
+                    "ground_truth_copy_sanity_check"
+                    if self._mock_predictor is _default_mock_predictor else "custom"
+                ) if self.config.mode == "mock" else None,
+                "retry_policy": asdict(live_svc._retry_config) if live_svc is not None else None,
+                "request_timeout_ms": live_settings.gemini_request_timeout_ms if live_settings else None,
+                "minimum_request_start_interval_seconds": (
+                    live_svc._rate_limiter.interval_seconds
+                    if live_svc is not None and live_svc._rate_limiter is not None else None
+                ),
+            },
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
             "datasets": list(self.config.datasets),
             "selected_document_count": len(docs),
+            "stop_reason": stop_reason,
+            "unstarted_rows": len(docs) * self.config.repetitions - len(results),
+            "total_rate_limit_wait_ms": sum(row.rate_limit_wait_ms for row in results),
             "repetitions": self.config.repetitions,
             "model_id": active_model,
             "prompt_sha256_by_type": prompt_hashes,

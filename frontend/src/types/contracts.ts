@@ -1,6 +1,6 @@
 
-// V1 Cloud API Contract — matches cloud-ai/app/schemas/request.py and response.py exactly.
-// Do NOT add fields. Do NOT send original_text, mapping, entities, original_values, or privacy_mask.
+ // V1 Cloud API Contract — matches cloud-ai/app/schemas/request.py and response.py exactly.
+ // Do NOT add fields. Do NOT send original_text, mapping, entities, original_values, or privacy_mask.
 
 export type DocumentType = "employment_contract" | "invoice" | "cv";
 export type Language = "fr" | "en";
@@ -29,7 +29,11 @@ export interface ExtractionResponse {
   document_type: DocumentType;
   extracted_fields: Record<string, JsonValue>;
   warnings: string[];
-  inference_source: "academic_gemini_api" | "firebase_ai_on_device" | "firebase_ai_in_cloud" | null;
+  inference_source:
+    | "academic_gemini_api"
+    | "firebase_ai_on_device"
+    | "firebase_ai_in_cloud"
+    | null;
 }
 
 export type InferenceSource = "ON_DEVICE" | "IN_CLOUD" | "UNAVAILABLE";
@@ -47,7 +51,9 @@ export const RULE_CATEGORIES = ["COMPANY", "SALARY", "AMOUNT"] as const;
 
 export type NerCategory = typeof NER_CATEGORIES[number];
 export type RuleCategory = typeof RULE_CATEGORIES[number];
-export type PseudonymCategory = NerCategory | RuleCategory;
+
+// URL is included because the existing Python detector can return this category.
+export type PseudonymCategory = NerCategory | RuleCategory | "URL";
 
 // ─── Local pipeline types ──────────────────────────────────────────────
 
@@ -58,7 +64,7 @@ export interface DetectedEntity {
   pseudonym: string;
   startOffset: number;
   endOffset: number;
-  source: "ner" | "rule";
+  source: "ner" | "rule" | "manual";
 }
 
 export interface DocumentSession {
@@ -66,15 +72,24 @@ export interface DocumentSession {
   documentId: string;
   documentType: DocumentType;
   language: Language;
+
+  // Local sensitive data — NEVER send these fields to cloud.
   originalText: string;
   pseudonymizedText: string;
   entities: DetectedEntity[];
   mappingTable: Record<string, string>;
-  userApproved: boolean;
-  approvedAt?: string;
+
+  // Approval and revision management.
+  revision: number;
+  origin: "fixture" | "local";
+  approval: {
+    revision: number;
+    payload: V1ExtractionRequest;
+    approvedAt: string;
+  } | null;
   approvalInvalidated: boolean;
 
-  // Informations du traitement Python local
+  // Python local processing information.
   downloadUrl?: string;
   processingMode?: "local" | "mock";
 }
@@ -106,8 +121,12 @@ export const MOCK_FIXTURE_IDS = {
   EN_CV: "HYBRID_DEV_EN_CV_001",
 } as const;
 
-// ─── Privacy egress contract (what may leave the device) ──────────────
+// ─── Privacy egress contract ──────────────────────────────────────────
 // Keys allowed in the outgoing cloud payload — strictly 5 fields.
 export const ALLOWED_EGRESS_KEYS = new Set<string>([
-  "schema_version", "document_id", "document_type", "language", "anonymized_text",
+  "schema_version",
+  "document_id",
+  "document_type",
+  "language",
+  "anonymized_text",
 ]);

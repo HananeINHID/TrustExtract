@@ -1,0 +1,82 @@
+[
+  {
+    "sample_id": "EVAL_EN_CV_001",
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "RESUME — [GIVENNAME_1] [SURNAME_1]\nEmail: [EMAIL_1] | Phone: [TELEPHONENUM_1] | City: [CITY_1]\nTarget role: junior data analyst\nEducation: BSc Statistics, graduated [DATE_1].\nSkills: Python, SQL, Tableau.\nLanguages: English, French.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CV_002",
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "[GIVENNAME_1] [SURNAME_1] — office assistant\nContact: [EMAIL_1], [TELEPHONENUM_1]\nLocation: [CITY_1]\nEducation: diploma in business administration, [DATE_1].\nSkills: scheduling, spreadsheets, correspondence.\nLanguages: English.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CV_003",
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "CURRICULUM VITAE\nCandidate: [GIVENNAME_1] [SURNAME_1]\nEmail: [EMAIL_1]\nBased in [CITY_1]\nSeeking: software engineering internship\nEducation: BSc Computer Science in progress.\nSkills: Java, Git, unit testing.\nLanguages: English, French.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CV_004",
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "Candidate profile: [GIVENNAME_1] [SURNAME_1]. Phone [TELEPHONENUM_1]. Email [EMAIL_1]. Desired role: laboratory assistant. Diploma in applied chemistry, awarded [DATE_1]. Skills: sample preparation, chromatography, laboratory safety. Languages: English and French.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CV_005",
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "Having completed an MSc in Operations Research in [DATE_1], [GIVENNAME_1] [SURNAME_1] joined [COMPANY_1] as a planning analyst. Currently based in [CITY_1]; contact [EMAIL_1]. Technical toolkit: linear programming, Python, Excel. Working languages: English and French.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CV_006",
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "DESIGN PORTFOLIO / RESUME\n[GIVENNAME_1] [SURNAME_1] — UX designer\nLocation [CITY_1], email [EMAIL_1].\nBA Interaction Design awarded [DATE_1]. At [COMPANY_1] since [DATE_2].\nTools: Figma, prototyping, usability testing.\nLanguages: English. Telephone withheld.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CV_007",
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "Application for facilities coordinator. [GIVENNAME_1] [SURNAME_1], age [AGE_1], based in [CITY_1]. Education: facilities management diploma ([DATE_1]). Experience at [COMPANY_1]. Skills include asset tracking, procurement and risk assessment. Language: English. Phone: [TELEPHONENUM_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CV_008",
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "ENGINEERING PROFILE\n[GIVENNAME_1] [SURNAME_1] | [EMAIL_1]\nRole: backend developer. Degree: BEng Software Engineering, awarded [DATE_1].\nTechnical stack: Go, PostgreSQL, Docker; Docker also used in a personal project.\nCurrent residence [CITY_1]; former office [CITY_2] at [COMPANY_1].\nLanguages: French, English.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CV_009",
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "difficult",
+    "anonymized_text": "Extract from the CV of [GIVENNAME_1] [SURNAME_1], [EMAIL_1]. Referee: [GIVENNAME_2] [SURNAME_2], [EMAIL_2], based in [CITY_2]. Candidate completed a BSc Economics in [DATE_1] and is currently pursuing a master's in finance. Skills: financial modelling, Excel, R. Candidate location and languages are not specified.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CV_010",
+    "document_type": "cv",
+    "language": "en",
+    "difficulty": "difficult",
+    "anonymized_text": "PARTIAL RESUME — [GIVENNAME_1] [SURNAME_1]\nTarget: network security technician. Home lab uses port 8443; this is a configuration number, not a year. Training: network security certificate completed in late summer, year unspecified. Skills: TCP/IP, Linux, packet analysis. Language: English. No contact details or location provided.",
+    "dataset_version": "1.0"
+  }
+]

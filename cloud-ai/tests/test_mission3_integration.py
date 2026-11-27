@@ -51,7 +51,7 @@ def _load_contracts() -> dict:
         "contract_005",
     ],
 )
-def test_extract_synthetic_contract_integration(contract_id: str) -> None:
+def test_extract_synthetic_contract_integration(contract_id: str, gemini_integration_limiter) -> None:
     """Run each synthetic contract against live Gemini and compare to ground truth.
 
     Availability errors (e.g. 503 UNAVAILABLE, 429 quota, 504 timeout) fail with
@@ -75,7 +75,7 @@ def test_extract_synthetic_contract_integration(contract_id: str) -> None:
     c = contracts[contract_id]
     expected = c["expected"]
 
-    svc = GeminiService(settings)
+    svc = GeminiService(settings, rate_limiter=gemini_integration_limiter)
     try:
         result = run_extraction(
             document_id=c["id"],

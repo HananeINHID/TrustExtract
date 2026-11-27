@@ -19,13 +19,18 @@ import logging
 import random
 import time
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from pydantic import ValidationError
+
 from app.config import Settings
+from app.services.gemini_rate_limit import GeminiRateLimiter, is_daily_quota_error, retry_after_seconds
 from app.utils.exceptions import (
     GeminiAuthenticationError,
+    GeminiDailyQuotaExceededError,
     GeminiEmptyResponseError,
     GeminiInvalidJSONError,
     GeminiNotConfiguredError,
@@ -142,10 +147,16 @@ class RetryConfig:
 def _extract_structured_error_info(exc: Exception) -> tuple[int | None, str]:
     """Return ``(code, status)`` from structured SDK error attributes if present."""
     raw_code = getattr(exc, "code", None)
-    code: int | None = raw_code if isinstance(raw_code, int) else None
+    code = raw_code if type(raw_code) is int and 100 <= raw_code <= 599 else None
     raw_status = getattr(exc, "status", None)
     status = raw_status.upper() if isinstance(raw_status, str) else ""
     return code, status
+
+
+def _diagnostic_status(status: str) -> str:
+    if not status:
+        return "none"
+    return status if status in _PERMANENT_STATUSES | _DEFAULT_RETRYABLE_STATUSES else "UNKNOWN"
 
 
 def _is_transient_transport_exception(exc: Exception) -> bool:
@@ -234,7 +245,11 @@ class GeminiExtractionResult:
         inference_time_ms: float,
         raw_json: str,
         attempts: int = 1,
+        parsed_json: Any = None,
+        rate_limit_wait_ms: float = 0.0,
     ) -> None:
+        self.parsed_json = parsed_json
+        self.rate_limit_wait_ms = rate_limit_wait_ms
         self.data = data
         self.inference_time_ms = inference_time_ms
         self.raw_json = raw_json
@@ -272,6 +287,7 @@ class GeminiService:
         sleep_fn: Callable[[float], None] | None = None,
         clock_fn: Callable[[], float] | None = None,
         random_fn: Callable[[], float] | None = None,
+        rate_limiter: GeminiRateLimiter | None = None,
     ) -> None:
         self._settings = settings
         self._client: Any = None  # google.genai.Client, typed as Any to avoid hard import
@@ -279,6 +295,7 @@ class GeminiService:
         self._sleep_fn = sleep_fn or time.sleep
         self._clock_fn = clock_fn or time.monotonic
         self._random_fn = random_fn or random.random
+        self._rate_limiter = rate_limiter
 
     # ------------------------------------------------------------------
     # Configuration helpers
@@ -307,8 +324,7 @@ class GeminiService:
                 http_options=http_options,
             )
             logger.info(
-                "Gemini client initialized. Model: %s (key redacted, sdk_retries=disabled).",
-                self._settings.gemini_model,
+                "Gemini client initialized (sdk_retries=disabled).",
             )
         return self._client
 
@@ -355,30 +371,71 @@ class GeminiService:
 
         rc = self._retry_config
         start_time = self._clock_fn()
-        deadline = start_time + rc.max_total_duration_seconds
+        pacing_seconds = 0.0
+
+        def inference_elapsed() -> float:
+            return max(0.0, self._clock_fn() - start_time - pacing_seconds)
+
+        def record_failure(
+            error: TrustExtractError, elapsed_ms: float, *,
+            raw_text: str | None = None, parsed_json: Any = None,
+        ) -> TrustExtractError:
+            error.inference_attempts = attempts_made
+            error.inference_time_ms = elapsed_ms
+            error.rate_limit_wait_ms = pacing_seconds * 1000
+            error.raw_model_text = raw_text
+            error.parsed_json = parsed_json
+            return error
+
+        def raise_mapped_error(exc: Exception, elapsed_ms: float) -> None:
+            try:
+                self._handle_genai_exception(exc, elapsed_ms, attempts=attempts_made)
+            except TrustExtractError as error:
+                raise record_failure(error, elapsed_ms) from None
 
         response: Any = None
         attempts_made = 0
 
         for attempt in range(1, rc.max_attempts + 1):
-            attempts_made = attempt
+            limiter = self._rate_limiter
+            retry_after = None
+            slot = limiter.request_slot() if limiter else nullcontext(0.0)
             try:
-                response = client.models.generate_content(
-                    model=self._settings.gemini_model,
-                    contents=prompt,
-                    config=config,
-                )
+                with slot as paced_wait:
+                    pacing_seconds += paced_wait
+                    attempts_made = attempt
+                    try:
+                        response = client.models.generate_content(
+                            model=self._settings.gemini_model,
+                            contents=prompt,
+                            config=config,
+                        )
+                    except Exception as exc:
+                        code, status = _extract_structured_error_info(exc)
+                        if code == 429 or status == "RESOURCE_EXHAUSTED":
+                            if is_daily_quota_error(exc):
+                                if limiter:
+                                    limiter.stop_for_daily_quota()
+                                raise GeminiDailyQuotaExceededError() from None
+                            retry_after = retry_after_seconds(exc)
+                            if limiter and retry_after is not None:
+                                limiter.defer(retry_after)
+                        raise
                 break
+            except GeminiDailyQuotaExceededError as exc:
+                raise record_failure(exc, inference_elapsed() * 1000) from None
             except Exception as exc:
-                elapsed_ms = (self._clock_fn() - start_time) * 1000
+                elapsed_ms = inference_elapsed() * 1000
                 retryable = is_retryable_exception(exc, rc)
                 code, status = _extract_structured_error_info(exc)
 
                 if not retryable or attempt >= rc.max_attempts:
-                    self._handle_genai_exception(exc, elapsed_ms, attempts=attempts_made)
+                    raise_mapped_error(exc, elapsed_ms)
 
                 delay = rc.compute_delay(attempt, self._random_fn)
-                remaining = deadline - self._clock_fn()
+                if not limiter and retry_after is not None:
+                    delay = max(delay, retry_after)
+                remaining = rc.max_total_duration_seconds - inference_elapsed()
 
                 if remaining <= 0 or delay > remaining:
                     logger.warning(
@@ -390,45 +447,51 @@ class GeminiService:
                         delay,
                         max(0.0, remaining),
                         code,
-                        status or "none",
+                        _diagnostic_status(status),
                     )
-                    self._handle_genai_exception(exc, elapsed_ms, attempts=attempts_made)
+                    raise_mapped_error(exc, elapsed_ms)
 
                 logger.warning(
-                    "Transient Gemini failure on attempt %d/%d (type=%s, code=%s, status=%s). "
+                    "Transient Gemini failure on attempt %d/%d (code=%s, status=%s). "
                     "Retrying in %.2fs.",
                     attempt,
                     rc.max_attempts,
-                    type(exc).__name__,
                     code,
-                    status or "none",
+                    _diagnostic_status(status),
                     delay,
                 )
                 if delay > 0:
                     self._sleep_fn(delay)
 
-        inference_time_ms = (self._clock_fn() - start_time) * 1000
+        inference_time_ms = inference_elapsed() * 1000
 
         # --- Empty response guard (never retried) ---
-        raw_json: str = getattr(response, "text", None) or ""
-        if not raw_json.strip():
-            raise GeminiEmptyResponseError()
+        raw_json: str | None = getattr(response, "text", None)
+        if raw_json is None or not raw_json.strip():
+            raise record_failure(GeminiEmptyResponseError(), inference_time_ms, raw_text=raw_json)
 
         # --- JSON validity guard (never retried; detail sanitized) ---
         try:
-            json.loads(raw_json)
+            parsed_json = json.loads(raw_json)
         except json.JSONDecodeError as exc:
-            safe_detail = f"{exc.msg} (line {exc.lineno}, col {exc.colno})"
-            raise GeminiInvalidJSONError(safe_detail) from None
+            raise record_failure(
+                GeminiInvalidJSONError(line=exc.lineno, column=exc.colno),
+                inference_time_ms, raw_text=raw_json,
+            ) from None
         except ValueError:
-            raise GeminiInvalidJSONError("malformed JSON payload") from None
+            raise record_failure(
+                GeminiInvalidJSONError(), inference_time_ms, raw_text=raw_json
+            ) from None
 
         # --- Pydantic schema validation (never retried; detail sanitized) ---
         try:
             validated = response_schema.model_validate_json(raw_json)
         except Exception as exc:
-            safe_detail = self._sanitize_validation_error(exc)
-            raise GeminiSchemaValidationError(response_schema.__name__, safe_detail) from None
+            error_count = exc.error_count() if isinstance(exc, ValidationError) else None
+            raise record_failure(
+                GeminiSchemaValidationError(response_schema.__name__, error_count=error_count),
+                inference_time_ms, raw_text=raw_json, parsed_json=parsed_json,
+            ) from None
 
         logger.info(
             "Extraction completed: schema=%s inference_time=%.0fms attempts=%d response_len=%d",
@@ -443,27 +506,13 @@ class GeminiService:
             inference_time_ms=inference_time_ms,
             raw_json=raw_json,
             attempts=attempts_made,
+            parsed_json=parsed_json,
+            rate_limit_wait_ms=pacing_seconds * 1000,
         )
 
     # ------------------------------------------------------------------
     # Error sanitization & mapping (private)
     # ------------------------------------------------------------------
-
-    @staticmethod
-    def _sanitize_validation_error(exc: Exception) -> str:
-        """Extract field locations and error types without echoing document values."""
-        errors_fn = getattr(exc, "errors", None)
-        if callable(errors_fn):
-            try:
-                errs = errors_fn(include_url=False, include_input=False)
-                parts = [
-                    f"{'.'.join(str(p) for p in e.get('loc', ()))}: {e.get('type', 'invalid')}"
-                    for e in errs[:5]
-                ]
-                return "; ".join(parts) if parts else "schema validation failed"
-            except Exception:
-                pass
-        return type(exc).__name__
 
     @staticmethod
     def _handle_genai_exception(
@@ -481,16 +530,14 @@ class GeminiService:
           not chained into tracebacks.
         """
         code, status = _extract_structured_error_info(exc)
-        exc_type = type(exc).__name__
 
         logger.error(
-            "Gemini API call failed after %.0fms (%d attempt(s)): type=%s code=%s status=%s "
+            "Gemini API call failed after %.0fms (%d attempt(s)): code=%s status=%s "
             "(raw details redacted for security).",
             inference_time_ms,
             attempts,
-            exc_type,
             code,
-            status or "none",
+            _diagnostic_status(status),
         )
 
         # 1. Structured attributes (preferred)
@@ -510,7 +557,7 @@ class GeminiService:
 
         if code in (400, 404) or status in ("INVALID_ARGUMENT", "NOT_FOUND", "FAILED_PRECONDITION"):
             raise TrustExtractError(
-                f"Gemini API rejected the request (code={code or 'unknown'}, status={status or 'invalid'}).",
+                f"Gemini API rejected the request (code={code or 'unknown'}, status={_diagnostic_status(status)}).",
                 status_code=400,
             ) from None
 
@@ -528,6 +575,6 @@ class GeminiService:
 
         # 3. Safe generic fallback
         raise TrustExtractError(
-            f"Gemini API call failed ({exc_type}, code={code or 'unknown'}).",
+            f"Gemini API call failed (code={code or 'unknown'}).",
             status_code=502,
         ) from None

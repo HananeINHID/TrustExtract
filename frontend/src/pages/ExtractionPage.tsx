@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle, AlertTriangle, Loader2 } from "lucide-react";
+import { Button } from "../components/ui/Button";
 import { usePipeline } from "../contexts/PipelineContext";
 import { useI18n } from "../i18n/index";
 import type { PipelineStage } from "../types/contracts";
@@ -40,7 +41,8 @@ const systemLabels: Record<string, string> = {
 
 export function ExtractionPage() {
   const { t } = useI18n();
-  const { state } = usePipeline();
+  const { state, cancel } = usePipeline();
+  const pending = state.stage === "transmitting" || state.stage === "extracting_structured";
   const navigate = useNavigate();
   const currentIdx = getStageIndex(state.stage);
 
@@ -60,7 +62,7 @@ export function ExtractionPage() {
       </div>
 
       {state.error && (
-        <div className="mb-6 flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-sm text-red-800 text-sm">
+        <div role="alert" className="mb-6 flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-sm text-red-800 text-sm">
           <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
           {state.error}
         </div>
@@ -100,7 +102,7 @@ export function ExtractionPage() {
               {/* System badge */}
               {(isActive || isComplete) && (
                 <span className={`font-mono text-[10px] px-2 py-0.5 rounded border ${systemColors[stageInfo.system]}`}>
-                  {systemLabels[stageInfo.system]}
+                  {state.mode === "mock" && stageInfo.system !== "reconstruct" ? "Synthetic fixture" : systemLabels[stageInfo.system]}
                 </span>
               )}
             </div>
@@ -110,10 +112,13 @@ export function ExtractionPage() {
 
       {state.stage === "awaiting_approval" && (
         <div className="mt-8 p-5 bg-[#F5EEF0] border border-[#D4B0B8] rounded-sm text-sm text-[#66645F]">
-          <p className="font-medium text-[#20201E] mb-1">Waiting for your approval</p>
-          <p>{t.privacyLens.approvalWarning}</p>
+          <p className="font-medium text-[#20201E] mb-1">{state.error ? "Extraction did not complete" : "Waiting for your approval"}</p>
+          <p>{state.error ? "Return to the reviewed preview to retry." : t.privacyLens.approvalWarning}</p>
+          <Button variant="secondary" className="mt-4" onClick={() => navigate("/anonymization")}>Return to Privacy Lens</Button>
         </div>
       )}
+
+      {pending && <Button variant="secondary" className="mt-6" onClick={() => { cancel(); navigate("/anonymization"); }}>{t.cancel}</Button>}
 
       {state.stage === "idle" && (
         <div className="mt-8 text-sm text-[#66645F]">
