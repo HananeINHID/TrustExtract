@@ -104,20 +104,22 @@ class GeminiEmptyResponseError(TrustExtractError):
 class GeminiInvalidJSONError(TrustExtractError):
     """Raised when the Gemini response cannot be parsed as JSON."""
 
-    def __init__(self, detail: str = "") -> None:
+    def __init__(self, *, line: int | None = None, column: int | None = None) -> None:
         msg = "Gemini returned a response that is not valid JSON."
-        if detail:
-            msg = f"{msg} Parse error: {detail}"
+        if type(line) is int and type(column) is int:
+            msg = f"{msg} Parse location: line {line}, column {column}."
         super().__init__(msg, status_code=502)
 
 
 class GeminiSchemaValidationError(TrustExtractError):
     """Raised when the JSON response does not match the Pydantic schema."""
 
-    def __init__(self, schema_name: str, detail: str = "") -> None:
-        msg = f"Gemini response does not match the expected schema '{schema_name}'."
-        if detail:
-            msg = f"{msg} Validation error: {detail}"
+    def __init__(self, schema_name: str, *, error_count: int | None = None) -> None:
+        names = {"EmploymentContractExtraction", "InvoiceExtraction", "CVExtraction"}
+        schema = schema_name if schema_name in names else "structured extraction"
+        msg = f"Gemini response does not match the expected schema '{schema}'."
+        if type(error_count) is int:
+            msg += f" Validation errors: {error_count}."
         super().__init__(msg, status_code=502)
 
 
@@ -146,14 +148,11 @@ class PseudonymIntegrityError(TrustExtractError):
     """Raised when the extraction result contains fabricated pseudonym tokens."""
 
     def __init__(self, violations: list[str]) -> None:
-        summary = "; ".join(violations[:3])
-        if len(violations) > 3:
-            summary += f" (and {len(violations) - 3} more)"
+        self.violation_count = len(violations)
         super().__init__(
-            f"Pseudonym integrity check failed: {summary}",
+            f"Pseudonym integrity check failed ({self.violation_count} violations).",
             status_code=422,
         )
-        self.violations = violations
 
 
 # ---------------------------------------------------------------------------
