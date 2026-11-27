@@ -53,7 +53,7 @@ export const en = {
     dropzone: "Drop a document here",
     dropzoneOr: "or",
     browse: "Browse files",
-    supported: "PDF, DOCX, TXT — max 10 MB",
+    supported: "File support depends on the connected Local AI adapter.",
     docType: "Document type",
     docTypePrompt: "Select…",
     langLabel: "Primary language",
