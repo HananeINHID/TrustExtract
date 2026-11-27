@@ -22,5 +22,5 @@ def health(settings: Settings = Depends(get_settings)) -> HealthResponse:
         status="ok",
         service="TrustExtract Cloud AI API",
         version=__version__,
-        gemini_configured=settings.gemini_configured,
+        gemini_configured=settings.local_http_gemini_enabled and settings.gemini_configured,
     )
