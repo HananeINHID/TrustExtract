@@ -1,6 +1,9 @@
 import type { SensitiveSpan } from "../privacy/reviewSpans";
 import type { DocumentType, Language } from "../types/contracts";
 
+/** Signal an unsupported file without exposing a file name or runtime error. */
+export class UnsupportedLocalFileError extends Error {}
+
 export interface LocalDocumentInput {
   file: File;
   documentType: DocumentType;
