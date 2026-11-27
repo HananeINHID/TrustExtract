@@ -364,7 +364,8 @@ class TestInvalidPlaceholderDetection:
         extracted = {"employee": "[GIVENNAME_1]", "employer": "[COMPANY_99]"}
         result = check_pseudonym_integrity(extracted, source)
         assert result.has_violations
-        assert any("COMPANY_99" in v for v in result.violations)
+        assert any(v.startswith("PLACEHOLDER_NOT_IN_SOURCE:") for v in result.violations)
+        assert all("COMPANY_99" not in v for v in result.violations)
 
     def test_valid_composite_name_passes(self) -> None:
         source = "[GIVENNAME_1] [SURNAME_1] travaille chez [COMPANY_1]."
@@ -400,7 +401,7 @@ class TestInvalidPlaceholderDetection:
         extracted = {"employee": "[SALARY_1]", "employer": "[COMPANY_1]"}
         result = check_pseudonym_integrity(extracted, source)
         assert result.has_violations
-        assert any("employee" in v and "SALARY" in v for v in result.violations)
+        assert any(v.startswith("INCOMPATIBLE_CATEGORY:") and "employee" in v for v in result.violations)
 
     def test_null_value_allowed(self) -> None:
         source = "[GIVENNAME_1] works."
