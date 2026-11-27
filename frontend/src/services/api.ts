@@ -1,5 +1,6 @@
-import type { V1ExtractionRequest, ExtractionResponse, DocumentType, Language, DetectedEntity, DocumentSession } from "../types/contracts";
+import type { V1ExtractionRequest, ExtractionResponse, DocumentType, Language, DetectedEntity, DocumentSession, JsonValue, PipelineStage } from "../types/contracts";
 import { ALLOWED_EGRESS_KEYS } from "../types/contracts";
+import { renderPseudonyms, V1_TOKEN } from "../privacy/reviewSpans";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
 
@@ -11,6 +12,11 @@ export class EgressBlockedError extends Error {
 /** Validates the outgoing payload has EXACTLY the 5 V1 fields — no originals ever. */
 export function validateEgressPayload(payload: V1ExtractionRequest): void {
   const keys = Object.keys(payload);
+  if (keys.length !== ALLOWED_EGRESS_KEYS.size ||
+      payload.schema_version !== "1.0" || !payload.document_id.trim() ||
+      !["employment_contract", "invoice", "cv"].includes(payload.document_type)) {
+    throw new EgressBlockedError("Incomplete or invalid V1 extraction payload.");
+  }
   for (const k of keys) {
     if (!ALLOWED_EGRESS_KEYS.has(k)) {
       throw new EgressBlockedError(`Privacy guard: forbidden key "${k}" in cloud payload.`);
@@ -32,33 +38,36 @@ export async function fetchHealth(): Promise<{ status: string; gemini_configured
 }
 
 // ─── V1 Cloud extraction ───────────────────────────────────────────────
-export async function extractDocument(
-  session: DocumentSession,
-  approved: boolean,
-): Promise<ExtractionResponse> {
-  if (!approved) {
-    throw new EgressBlockedError("User approval is required before transmitting to cloud AI.");
-  }
-
-  const payload: V1ExtractionRequest = {
+export function buildExtractionPayload(session: DocumentSession): V1ExtractionRequest {
+  return {
     schema_version: "1.0",
     document_id: session.documentId,
     document_type: session.documentType,
     language: session.language,
     anonymized_text: session.pseudonymizedText,
   };
+}
 
-  validateEgressPayload(payload);
-
+export async function extractDocument(
+  approvedPayload: V1ExtractionRequest,
+  signal: AbortSignal,
+): Promise<ExtractionResponse> {
+  validateEgressPayload(approvedPayload);
   const res = await fetch(`${BASE_URL}/api/v1/extract`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(approvedPayload),
+    signal,
   });
-  const body = await res.json() as ExtractionResponse;
-  if (!res.ok) {
-    const detail = (body as { detail?: string }).detail ?? "Extraction failed";
-    throw new Error(detail);
+  if (!res.ok) throw new Error(`Extraction failed (HTTP ${res.status}). Please retry.`);
+  const body = await res.json().catch(() => null) as ExtractionResponse | null;
+  if (!body || body.document_id !== approvedPayload.document_id ||
+      body.document_type !== approvedPayload.document_type ||
+      (body.status !== "success" && body.status !== "partial") ||
+      !body.extracted_fields || typeof body.extracted_fields !== "object" ||
+      Array.isArray(body.extracted_fields) || !Array.isArray(body.warnings) ||
+      body.warnings.some(warning => typeof warning !== "string")) {
+    throw new Error("Cloud AI returned an invalid extraction response. Please retry.");
   }
   return body;
 }
@@ -74,18 +83,26 @@ function makeMockSession(
   entities: DetectedEntity[],
   pseudonymizedText: string,
 ): DocumentSession {
-  const mapping: Record<string, string> = {};
-  for (const e of entities) mapping[e.pseudonym] = e.originalValue;
+  // Locate fixture spans in source order. Their legacy handwritten offsets were approximate.
+  let cursor = 0;
+  const spans = entities.map(entity => {
+    const startOffset = originalText.indexOf(entity.originalValue, cursor);
+    if (startOffset < 0) throw new Error("The synthetic fixture has invalid source spans.");
+    const endOffset = startOffset + entity.originalValue.length;
+    cursor = endOffset;
+    return { ...entity, startOffset, endOffset };
+  });
+  const preview = renderPseudonyms(originalText, spans);
+  if (preview.pseudonymizedText !== pseudonymizedText) {
+    throw new Error("The synthetic fixture has inconsistent protected text.");
+  }
   return {
-    sessionId: `mock_${Date.now()}`,
-    documentId,
-    documentType,
-    language,
-    originalText,
-    pseudonymizedText,
-    entities,
-    mappingTable: mapping,
-    userApproved: false,
+    sessionId: crypto.randomUUID(),
+    documentId, documentType, language, originalText,
+    ...preview,
+    revision: 0,
+    origin: "fixture",
+    approval: null,
     approvalInvalidated: false,
   };
 }
@@ -136,15 +153,21 @@ export const MOCK_SESSIONS: Record<string, () => DocumentSession> = {
 
 export async function runMockPipeline(
   fixtureId: string,
-  onStage: (s: string) => void,
+  onStage: (stage: PipelineStage) => void,
+  signal: AbortSignal,
 ): Promise<DocumentSession> {
   const builder = MOCK_SESSIONS[fixtureId];
   if (!builder) throw new Error(`Unknown fixture ID: ${fixtureId}`);
-  onStage("importing"); await MOCK_DELAY(600);
-  onStage("extracting_text"); await MOCK_DELAY(500);
-  onStage("detecting_entities"); await MOCK_DELAY(900);
-  onStage("pseudonymizing"); await MOCK_DELAY(500);
-  onStage("awaiting_approval");
+  const stages = [
+    ["importing", 600], ["extracting_text", 500],
+    ["detecting_entities", 900], ["pseudonymizing", 500],
+  ] as const;
+  for (const [stage, duration] of stages) {
+    signal.throwIfAborted();
+    onStage(stage);
+    await MOCK_DELAY(duration);
+  }
+  signal.throwIfAborted();
   return builder();
 }
 
@@ -164,7 +187,7 @@ export const MOCK_CLOUD_RESPONSES: Record<string, ExtractionResponse> = {
       contract_type: "CDI",
     },
     warnings: [],
-    inference_source: "academic_gemini_api",
+    inference_source: null,
   },
   "HYBRID_DEV_EN_CV_001": {
     document_id: "HYBRID_DEV_EN_CV_001",
@@ -182,48 +205,57 @@ export const MOCK_CLOUD_RESPONSES: Record<string, ExtractionResponse> = {
       languages: ["English (native)", "Mandarin (fluent)", "French (intermediate)"],
     },
     warnings: [],
-    inference_source: "academic_gemini_api",
+    inference_source: null,
   },
 };
 
-export async function runMockCloudExtraction(session: DocumentSession): Promise<ExtractionResponse> {
+export async function runMockCloudExtraction(session: DocumentSession, signal: AbortSignal): Promise<ExtractionResponse> {
   await MOCK_DELAY(1200);
+  signal.throwIfAborted();
   const response = MOCK_CLOUD_RESPONSES[session.documentId];
-  if (!response) {
-    return {
-      document_id: session.documentId,
-      status: "error",
-      document_type: session.documentType,
-      extracted_fields: {},
-      warnings: ["No mock response for this fixture."],
-      inference_source: null,
-    };
+  if (session.origin !== "fixture" || !response) {
+    throw new Error("Mock extraction is available only for the built-in synthetic examples.");
   }
-  return response;
+  const fixture = MOCK_SESSIONS[session.documentId]();
+  const currentTokens = new Map(session.entities.map(entity => [entity.originalValue, entity.pseudonym]));
+  const escapedValues = [...currentTokens.keys()].sort((a, b) => b.length - a.length)
+    .map(value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const maskedMatches = new RegExp([V1_TOKEN.source, ...escapedValues].join("|"), "g");
+  const fields = mapFieldValues(response.extracted_fields, text => {
+    let removed = false;
+    const updated = text.replace(maskedMatches, token => {
+      const previous = fixture.entities.find(entity => entity.pseudonym === token);
+      if (!previous) return currentTokens.get(token) ?? token;
+      const current = session.entities.find(entity =>
+        entity.originalValue === previous.originalValue && entity.category === previous.category,
+      );
+      removed ||= !current;
+      return current?.pseudonym ?? "";
+    });
+    return removed ? null : updated;
+  });
+  return { ...response, extracted_fields: fields };
+}
+
+function mapFieldValues(
+  fields: Record<string, JsonValue>,
+  convert: (value: string) => JsonValue,
+): Record<string, JsonValue> {
+  function visit(value: JsonValue): JsonValue {
+    if (typeof value === "string") return convert(value);
+    if (Array.isArray(value)) return value.map(visit);
+    if (value !== null && typeof value === "object") return mapFieldValues(value, convert);
+    return value;
+  }
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, visit(value)]));
 }
 
 /** Reconstruct original values from pseudonymized extracted_fields. Local only. */
 export function reconstructValues(
-  extractedFields: Record<string, import("../types/contracts").JsonValue>,
+  fields: Record<string, JsonValue>,
   mappingTable: Record<string, string>,
-): Record<string, import("../types/contracts").JsonValue> {
-  function recReplace(val: import("../types/contracts").JsonValue): import("../types/contracts").JsonValue {
-    if (typeof val === "string") {
-      let result = val;
-      for (const [pseudo, original] of Object.entries(mappingTable)) {
-        result = result.replaceAll(pseudo, original);
-      }
-      return result;
-    }
-    if (Array.isArray(val)) return val.map(recReplace);
-    if (val !== null && typeof val === "object") {
-      const out: Record<string, import("../types/contracts").JsonValue> = {};
-      for (const [k, v] of Object.entries(val)) out[k] = recReplace(v);
-      return out;
-    }
-    return val;
-  }
-  const out: Record<string, import("../types/contracts").JsonValue> = {};
-  for (const [k, v] of Object.entries(extractedFields)) out[k] = recReplace(v);
-  return out;
+): Record<string, JsonValue> {
+  return mapFieldValues(fields, text => text.replace(V1_TOKEN, token =>
+    Object.hasOwn(mappingTable, token) ? mappingTable[token] : token,
+  ));
 }

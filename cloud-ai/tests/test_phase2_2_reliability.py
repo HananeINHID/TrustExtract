@@ -376,7 +376,7 @@ class TestStructuredErrorClassificationAndSdkIsolation:
         app.dependency_overrides[get_settings] = lambda: _fake_settings()
         app.dependency_overrides[get_gemini_service] = lambda: mock_svc
         try:
-            client = TestClient(app, raise_server_exceptions=False)
+            client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000), raise_server_exceptions=False)
             resp = client.post(
                 "/api/v1/extract/legacy",
                 json={

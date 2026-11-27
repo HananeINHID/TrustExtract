@@ -1,0 +1,13 @@
+test,status,service_category,attempts,retries,inference_ms,rate_limit_wait_ms,pytest_call_seconds
+tests/test_mission3_integration.py::test_extract_synthetic_contract_integration[contract_001],passed,none,1,0,2051.28,0.01,2.83
+tests/test_mission3_integration.py::test_extract_synthetic_contract_integration[contract_002],passed,none,1,0,1517.68,7735.87,9.47
+tests/test_mission3_integration.py::test_extract_synthetic_contract_integration[contract_003],passed,none,1,0,2417.48,8278.71,10.90
+tests/test_mission3_integration.py::test_extract_synthetic_contract_integration[contract_004],passed,none,1,0,952.46,7363.45,8.53
+tests/test_mission3_integration.py::test_extract_synthetic_contract_integration[contract_005],passed,none,1,0,927.75,8841.06,9.97
+tests/test_phase2_extraction.py::TestGeminiIntegration::test_extract_contract_001,passed,none,1,0,1022.94,8842.84,10.09
+tests/test_phase3_2_smoke.py::TestBilingualIntegration::test_live_extraction[smoke_fr_contract-EmploymentContractExtraction],passed,none,1,0,954.65,8761.81,9.93
+tests/test_phase3_2_smoke.py::TestBilingualIntegration::test_live_extraction[smoke_en_contract-EmploymentContractExtraction],passed,none,1,0,1049.60,8821.52,10.09
+tests/test_phase3_2_smoke.py::TestBilingualIntegration::test_live_extraction[smoke_fr_invoice-InvoiceExtraction],passed,none,1,0,885.00,8740.06,9.83
+tests/test_phase3_2_smoke.py::TestBilingualIntegration::test_live_extraction[smoke_en_invoice-InvoiceExtraction],passed,none,1,0,872.39,8904.86,9.99
+tests/test_phase3_2_smoke.py::TestBilingualIntegration::test_live_extraction[smoke_fr_cv-CVExtraction],passed,none,1,0,960.07,8899.08,10.09
+tests/test_phase3_2_smoke.py::TestBilingualIntegration::test_live_extraction[smoke_en_cv-CVExtraction],passed,none,1,0,1016.59,8835.70,10.06

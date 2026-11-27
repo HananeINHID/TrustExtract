@@ -1,0 +1,82 @@
+[
+  {
+    "sample_id": "EVAL_EN_INVOICE_001",
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "INVOICE INV-E001\nSupplier: [COMPANY_1]\nCustomer: [COMPANY_2]\nInvoice date: [DATE_1]\nDue date: [DATE_2]\nDescription: website hosting\nCurrency: GBP\nSubtotal: [AMOUNT_1]\nVAT (20%): [AMOUNT_2]\nTotal: [AMOUNT_3]",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_INVOICE_002",
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "Invoice E002 issued [DATE_1]. Seller: [COMPANY_1]. Bill to: [GIVENNAME_1] [SURNAME_1]. Goods: two desk lamps. Net [AMOUNT_1] EUR; VAT 10% [AMOUNT_2] EUR; total payable [AMOUNT_3] EUR. Payment due [DATE_2].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_INVOICE_003",
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "SERVICE BILL SB-003\nFrom [COMPANY_1] to [COMPANY_2]\nIssued: [DATE_1]\nService: proofreading\nCurrency USD\nSubtotal [AMOUNT_1]\nTax (0%): [AMOUNT_2]\nGrand total [AMOUNT_1]",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_INVOICE_004",
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "Invoice reference E004 | [DATE_1]\nVendor [COMPANY_1], buyer [COMPANY_2].\nItems: printer supplies.\nNet amount [AMOUNT_1] CAD. Sales tax 5% [AMOUNT_2] CAD. Amount due [AMOUNT_3] CAD. Due on [DATE_2].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_INVOICE_005",
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "For training services rendered, [COMPANY_1] bills [COMPANY_2]. Invoice TR-005, issued [DATE_1]. Workshop delivery [AMOUNT_1] GBP and course materials [AMOUNT_2] GBP. Total before tax [AMOUNT_3] GBP; VAT at 20% [AMOUNT_4] GBP; invoice total [AMOUNT_5] GBP. Payment terms are not stated.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_INVOICE_006",
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "DISPATCH AND BILLING RECORD E006\nDelivered to [CITY_1], attention [GIVENNAME_1] [SURNAME_1].\nBill to [COMPANY_2]; supplier [COMPANY_1].\nInvoice date [DATE_1]; payment deadline [DATE_2].\nGoods: packaging materials. Net [AMOUNT_1] EUR, VAT 19% [AMOUNT_2] EUR, gross [AMOUNT_3] EUR.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_INVOICE_007",
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "Monthly subscription statement SUB-007. Issuer [COMPANY_1], subscriber [COMPANY_2]. Statement date [DATE_1]. Description: access to digital reference library. Total including tax: [AMOUNT_1] USD. The net amount and tax breakdown are not supplied. Due [DATE_2].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_INVOICE_008",
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "INVOICE E008\n[COMPANY_1] / Bill to [COMPANY_2]\nDate [DATE_1]\nEquipment servicing [AMOUNT_1] GBP\nDiscount [AMOUNT_2] GBP\nNet after discount [AMOUNT_3] GBP\nVAT 20% [AMOUNT_4] GBP\nTotal payable [AMOUNT_5] GBP\nBilling contact [EMAIL_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_INVOICE_009",
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "difficult",
+    "anonymized_text": "Replacement invoice REV-009 supersedes REV-008 (old total [AMOUNT_1] CAD). Supplier [COMPANY_1], customer [COMPANY_2]. Current issue date [DATE_2]; original issue date [DATE_1]. Description: accessibility review. Revised subtotal [AMOUNT_2] CAD, tax 5% [AMOUNT_3] CAD, revised total [AMOUNT_4] CAD. No due date printed.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_INVOICE_010",
+    "document_type": "invoice",
+    "language": "en",
+    "difficulty": "difficult",
+    "anonymized_text": "Damaged invoice E010. Supplier [COMPANY_1]; customer [GIVENNAME_1] [SURNAME_1]. Description: furniture restoration. Currency EUR. Issue month shown as October without year. Net amount [AMOUNT_1] is readable. Total and tax amount are obscured; the tax rate cannot be established from the remaining text.",
+    "dataset_version": "1.0"
+  }
+]

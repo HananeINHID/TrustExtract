@@ -50,6 +50,9 @@ class ExtractionPipelineResult:
     raw_json: str
     warnings: list[str] = field(default_factory=list)
     inference_source: str = "academic_gemini_api"
+    attempts: int = 1
+    parsed_json: Any = None
+    rate_limit_wait_ms: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         """Return the extracted data as a plain dictionary (nulls included)."""
@@ -60,12 +63,7 @@ class UnsupportedDocumentTypeError(ValueError):
     """Raised when the requested document_type has no registered handler."""
 
     def __init__(self, document_type: str) -> None:
-        supported = ", ".join(sorted(SUPPORTED_DOCUMENT_TYPES))
-        super().__init__(
-            f"Unsupported document type: '{document_type}'. "
-            f"Supported types: {supported}."
-        )
-        self.document_type = document_type
+        super().__init__("Unsupported document type.")
 
 
 def run_extraction(
@@ -98,8 +96,7 @@ def run_extraction(
     schema_class, prompt_file = _DOCUMENT_TYPE_REGISTRY[document_type]
 
     logger.info(
-        "Starting extraction: doc_id=%s type=%s schema=%s",
-        document_id,
+        "Starting extraction: type=%s schema=%s",
         document_type,
         schema_class.__name__,
     )
@@ -116,4 +113,7 @@ def run_extraction(
         extracted_data=result.data,
         inference_time_ms=result.inference_time_ms,
         raw_json=result.raw_json,
+        attempts=result.attempts,
+        parsed_json=result.parsed_json,
+        rate_limit_wait_ms=result.rate_limit_wait_ms,
     )

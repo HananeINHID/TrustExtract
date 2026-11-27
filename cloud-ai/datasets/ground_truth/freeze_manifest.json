@@ -1,0 +1,59 @@
+{
+  "dataset_name": "evaluation_v1_bilingual",
+  "dataset_version": "1.0",
+  "ground_truth_version": "1.0.1",
+  "frozen_at_utc": "2026-11-26T21:16:45Z",
+  "live_inference_executed": false,
+  "dataset_sha256": "edbcacafc3e88607377acd1870beeaf795e4dd0c861eca4f14c322bec11b3c38",
+  "ground_truth_file": "evaluation_v1_bilingual.json",
+  "ground_truth_sha256": "f274accf2f1c4e6be38d216f62e242aa947c3278424e4e4d4bbe2c66b717fbfc",
+  "document_count": 60,
+  "languages": {
+    "fr": 30,
+    "en": 30
+  },
+  "document_types": {
+    "employment_contract": 20,
+    "invoice": 20,
+    "cv": 20
+  },
+  "type_language_matrix": {
+    "employment_contract:fr": 10,
+    "employment_contract:en": 10,
+    "invoice:fr": 10,
+    "invoice:en": 10,
+    "cv:fr": 10,
+    "cv:en": 10
+  },
+  "difficulty": {
+    "easy": 24,
+    "medium": 24,
+    "difficult": 12
+  },
+  "dataset_files": {
+    "employment_contracts_fr.json": {
+      "count": 10,
+      "sha256": "a056b1636b244d201dc1013c5416f99563f525f3491e9e76c8015db692bfe363"
+    },
+    "employment_contracts_en.json": {
+      "count": 10,
+      "sha256": "c335f932829febb9686ef22735877774f9bc19fbc3946a2487b569ae8031c41f"
+    },
+    "invoices_fr.json": {
+      "count": 10,
+      "sha256": "f675fb7eb2786b3ddcf05bdc51fc8bda608d619db2bcbce724603df71d98d796"
+    },
+    "invoices_en.json": {
+      "count": 10,
+      "sha256": "8d81c586883da436e7feca4039299facee1062bbf80b32c8f8372a0b5674b5a3"
+    },
+    "cvs_fr.json": {
+      "count": 10,
+      "sha256": "736985de7476b7dcf2abbfc24aff0d92697669e80d0cb79427785392ccc830d6"
+    },
+    "cvs_en.json": {
+      "count": 10,
+      "sha256": "a2a69525b5051052d55e0a17181385f24d75a54417b40f81b63847814aa3bd4a"
+    }
+  }
+}

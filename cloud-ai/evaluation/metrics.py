@@ -241,6 +241,37 @@ def flatten_for_comparison(
     return flat
 
 
+def _ancestor_prefixes(dotted_key: str) -> list[str]:
+    """Return all ancestor dotted prefixes for *dotted_key* (e.g. 'a.b.c' -> ['a', 'a.b'])."""
+    parts = dotted_key.split(".")
+    return [".".join(parts[:i]) for i in range(1, len(parts))]
+
+
+def comparison_keys(
+    flat_exp: dict[str, Any],
+    flat_pred: dict[str, Any],
+    extra_keys: set[str] | None = None,
+) -> list[str]:
+    """Return sorted leaf keys to compare, avoiding spurious null matches on dict prefixes.
+
+    When one side has a non-empty nested dict at ``k`` (flattened into ``k.*``) and
+    the other side has ``None`` at ``k``, comparing ``k`` directly would compare
+    ``None`` against ``None`` and create a false ``correct_null``.
+    """
+    exp_prefixes = {p for k in flat_exp for p in _ancestor_prefixes(k)}
+    pred_prefixes = {p for k in flat_pred for p in _ancestor_prefixes(k)}
+    candidates = set(flat_exp) | set(flat_pred) | (extra_keys or set())
+
+    selected: list[str] = []
+    for key in sorted(candidates):
+        if key in exp_prefixes and key not in flat_exp and flat_pred.get(key) is None:
+            continue
+        if key in pred_prefixes and key not in flat_pred and flat_exp.get(key) is None:
+            continue
+        selected.append(key)
+    return selected
+
+
 @dataclass
 class DocumentEvaluationResult:
     """Full evaluation result for one document run (or failed attempt)."""
@@ -283,6 +314,22 @@ class DocumentEvaluationResult:
     dataset_sha256: str = ""
     prompt_sha256: str = ""
     model_id: str = ""
+    difficulty: str | None = None
+    rate_limit_wait_ms: float = 0.0
+    raw_model_text: str | None = field(default=None, repr=False)
+    parsed_json: Any = field(default=None, repr=False)
+    validated_extracted_fields: dict[str, Any] | None = field(default=None, repr=False)
+    validation_error: str | None = None
+
+    @property
+    def retries(self) -> int:
+        return max(0, self.attempts - 1)
+
+    @property
+    def execution_status(self) -> str:
+        if self.mode == "dry_run":
+            return "not_executed"
+        return "succeeded" if self.api_available and self.schema_valid else "failed"
 
 
 @dataclass(frozen=True)
@@ -445,7 +492,7 @@ def field_accuracy(predicted: dict[str, Any], gold: dict[str, Any]) -> float:
     """Compute scalar/list field accuracy between *predicted* and *gold* dicts."""
     flat_gold = flatten_for_comparison(gold)
     flat_pred = flatten_for_comparison(predicted)
-    all_keys = sorted(set(flat_gold) | set(flat_pred))
+    all_keys = comparison_keys(flat_gold, flat_pred)
     if not all_keys:
         return 0.0
     matches = 0

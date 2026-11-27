@@ -1,0 +1,82 @@
+[
+  {
+    "sample_id": "EVAL_FR_CONTRACT_001",
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "CONTRAT À DURÉE INDÉTERMINÉE\nEmployeur : [COMPANY_1]. Salariée : [GIVENNAME_1] [SURNAME_1]. Poste : analyste de données. Prise de fonction : [DATE_1]. Lieu : [CITY_1]. Rémunération brute mensuelle : [SALARY_1]. Durée hebdomadaire : 35 heures.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CONTRACT_002",
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "CDD — remplacement temporaire\n[COMPANY_1] engage [GIVENNAME_1] [SURNAME_1] comme assistante administrative du [DATE_1] au [DATE_2]. Travail à [CITY_1], 24 heures par semaine. Salaire brut mensuel : [SALARY_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CONTRACT_003",
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "FICHE CONTRACTUELLE\nSalarié | [GIVENNAME_1] [SURNAME_1]\nEntreprise | [COMPANY_1]\nFonction | technicien réseau\nNature | CDI\nDébut | [DATE_1]\nSite | [CITY_1]\nHoraire | 39 h/semaine\nSalaire mensuel brut | [SALARY_1]",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CONTRACT_004",
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "Contrat de travail à temps partiel. Entre [COMPANY_1] et [GIVENNAME_1] [SURNAME_1]. La salariée exercera comme graphiste à compter du [DATE_1] à [CITY_1]. CDI, 20 heures par semaine, rémunération brute mensuelle [SALARY_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CONTRACT_005",
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "Le service logistique de [COMPANY_1] accueille [GIVENNAME_1] [SURNAME_1] au poste de gestionnaire de stock. Le présent engagement n’a pas de terme fixé. Les fonctions débutent le [DATE_1]. La semaine de travail comprend cinq journées de sept heures. Le lieu principal est [CITY_1]. Le traitement brut par mois s’élève à [SALARY_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CONTRACT_006",
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "AVENANT ET ENGAGEMENT INITIAL\nLe contrat à durée déterminée conclu entre [COMPANY_1] et [GIVENNAME_1] [SURNAME_1] prend effet le [DATE_1] et expire le [DATE_2]. La mission est celle de développeur web. L’avenant signé le [DATE_3] fixe le nouveau salaire brut mensuel à [SALARY_2], en remplacement de [SALARY_1]. Le reste demeure inchangé : 35 h hebdomadaires à [CITY_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CONTRACT_007",
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "Conditions de recrutement — laboratoire\nLe poste de chargé d’études est confié à [GIVENNAME_1] [SURNAME_1] par [COMPANY_1]. Le contrat est à durée indéterminée. Le premier jour de travail est [DATE_1]. Le télétravail est autorisé trois jours par semaine ; le bureau de rattachement est situé à [CITY_1]. La rémunération n’est pas indiquée dans cet exemplaire. Horaire : 37 heures par semaine.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CONTRACT_008",
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "Entre [COMPANY_1], représentée par [GIVENNAME_2] [SURNAME_2], et [GIVENNAME_1] [SURNAME_1], salarié :\nArticle 1 — recrutement comme comptable en CDI.\nArticle 2 — prise de poste le [DATE_1], établissement de [CITY_1].\nArticle 3 — salaire brut mensuel [SALARY_1], 35 heures par semaine.\nContact du représentant : [EMAIL_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CONTRACT_009",
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "difficult",
+    "anonymized_text": "BROUILLON NON SIGNÉ — conditions proposées\n[COMPANY_1] envisage de recruter [GIVENNAME_1] [SURNAME_1] comme ingénieure qualité. La date de début est annoncée pour le mois prochain, sans jour ni année précisés. Deux rémunérations brutes mensuelles sont proposées, [SALARY_1] ou [SALARY_2], sans choix définitif. Le poste est à [CITY_1]. La durée du contrat et les horaires restent à négocier.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CONTRACT_010",
+    "document_type": "employment_contract",
+    "language": "fr",
+    "difficulty": "difficult",
+    "anonymized_text": "Extrait du dossier de mobilité interne. Ancien employeur : [COMPANY_2] ; ancien poste : commercial. Le nouveau contrat est conclu entre [COMPANY_1] et [GIVENNAME_1] [SURNAME_1] pour une fonction de responsable achats à [CITY_1]. Il est à durée indéterminée, prend effet le [DATE_2] (signature le [DATE_1]) et prévoit [SALARY_2] brut par mois. L’ancien salaire était [SALARY_1]. La durée hebdomadaire n’est pas mentionnée.",
+    "dataset_version": "1.0"
+  }
+]

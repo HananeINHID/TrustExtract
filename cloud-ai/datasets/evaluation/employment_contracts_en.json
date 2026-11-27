@@ -1,0 +1,82 @@
+[
+  {
+    "sample_id": "EVAL_EN_CONTRACT_001",
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "EMPLOYMENT AGREEMENT\nEmployer: [COMPANY_1]. Employee: [GIVENNAME_1] [SURNAME_1]. Position: software tester. Employment type: permanent. Start date: [DATE_1]. Workplace: [CITY_1]. Gross monthly salary: [SALARY_1]. Working hours: 40 per week.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CONTRACT_002",
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "Fixed-term appointment\n[COMPANY_1] appoints [GIVENNAME_1] [SURNAME_1] as a library assistant from [DATE_1] until [DATE_2]. The appointment is based in [CITY_1], for 18 hours a week, with gross monthly pay of [SALARY_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CONTRACT_003",
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "OFFER ACCEPTED — EMPLOYMENT TERMS\nEmployee: [GIVENNAME_1] [SURNAME_1]\nHiring organisation: [COMPANY_1]\nJob title: laboratory technician\nContract: permanent, full-time\nCommencement: [DATE_1]\nLocation: [CITY_1]\nWeekly hours: 37.5\nGross monthly pay: [SALARY_1]",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CONTRACT_004",
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "easy",
+    "anonymized_text": "Part-time permanent agreement. [GIVENNAME_1] [SURNAME_1] joins [COMPANY_1] as a customer support specialist on [DATE_1]. Work takes place in [CITY_1] for 25 hours per week. Gross monthly compensation is [SALARY_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CONTRACT_005",
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "The parties agree that [GIVENNAME_1] [SURNAME_1] will serve as a warehouse coordinator for [COMPANY_1]. There is no predetermined end date. Duties begin on [DATE_1] at the [CITY_1] depot. Normal attendance is four ten-hour shifts each week. Gross remuneration per month is [SALARY_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CONTRACT_006",
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "SEASONAL ENGAGEMENT\nThe garden maintenance project runs from [DATE_1] to [DATE_2]. For this period, [COMPANY_1] employs [GIVENNAME_1] [SURNAME_1] as a horticultural assistant in [CITY_1]. The agreed working week is 32 hours. Monthly gross wages are [SALARY_1]. The project supervisor is [GIVENNAME_2] [SURNAME_2].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CONTRACT_007",
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "Signed on [DATE_1], this permanent contract becomes effective on [DATE_2]. [COMPANY_1] hires [GIVENNAME_1] [SURNAME_1] as a product designer. The assigned office is [CITY_1], though remote work is permitted. Gross monthly salary is [SALARY_1]. No weekly schedule is stated in this copy.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CONTRACT_008",
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "medium",
+    "anonymized_text": "PAY REVISION NOTICE ATTACHED TO EMPLOYMENT AGREEMENT\nEmployee [GIVENNAME_1] [SURNAME_1], employer [COMPANY_1], role: payroll officer. Permanent employment commenced [DATE_1] in [CITY_1]. The original gross monthly pay of [SALARY_1] is superseded by [SALARY_2] effective [DATE_2]. Weekly hours remain 36.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CONTRACT_009",
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "difficult",
+    "anonymized_text": "Draft appointment memorandum, pending approval. [COMPANY_1] proposes hiring [GIVENNAME_1] [SURNAME_1] as a research assistant in [CITY_1]. Start is described only as early spring, with no year given. Gross monthly pay is either [SALARY_1] or [SALARY_2], subject to funding. Contract duration and weekly hours are not yet agreed.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_EN_CONTRACT_010",
+    "document_type": "employment_contract",
+    "language": "en",
+    "difficulty": "difficult",
+    "anonymized_text": "TRANSFER RECORD\nPrevious assignment: [COMPANY_2], [CITY_2], marketing assistant, gross monthly pay [SALARY_1]. New binding agreement: [COMPANY_1] employs [GIVENNAME_1] [SURNAME_1] as communications manager at [CITY_1] starting [DATE_2]. Signed [DATE_1]. Permanent appointment, gross monthly pay [SALARY_2]. The schedule is referenced in an unavailable attachment.",
+    "dataset_version": "1.0"
+  }
+]

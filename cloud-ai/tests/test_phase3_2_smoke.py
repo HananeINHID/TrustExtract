@@ -364,7 +364,8 @@ class TestInvalidPlaceholderDetection:
         extracted = {"employee": "[GIVENNAME_1]", "employer": "[COMPANY_99]"}
         result = check_pseudonym_integrity(extracted, source)
         assert result.has_violations
-        assert any("COMPANY_99" in v for v in result.violations)
+        assert any(v.startswith("PLACEHOLDER_NOT_IN_SOURCE:") for v in result.violations)
+        assert all("COMPANY_99" not in v for v in result.violations)
 
     def test_valid_composite_name_passes(self) -> None:
         source = "[GIVENNAME_1] [SURNAME_1] travaille chez [COMPANY_1]."
@@ -400,7 +401,7 @@ class TestInvalidPlaceholderDetection:
         extracted = {"employee": "[SALARY_1]", "employer": "[COMPANY_1]"}
         result = check_pseudonym_integrity(extracted, source)
         assert result.has_violations
-        assert any("employee" in v and "SALARY" in v for v in result.violations)
+        assert any(v.startswith("INCOMPATIBLE_CATEGORY:") and "employee" in v for v in result.violations)
 
     def test_null_value_allowed(self) -> None:
         source = "[GIVENNAME_1] works."
@@ -477,11 +478,10 @@ class TestBilingualIntegration:
     def test_live_extraction(
         self,
         smoke_fixtures: dict,
+        gemini_integration_limiter,
         fixture_key: str,
         expected_type: type,
     ) -> None:
-        import time
-
         from app.config import get_settings
         from app.pipelines.extraction import run_extraction
         from app.services.gemini_service import GeminiService
@@ -490,12 +490,9 @@ class TestBilingualIntegration:
         if not settings.gemini_configured:
             pytest.fail("[AVAILABILITY_ERROR] Gemini not configured — cannot run live test.")
 
-        svc = GeminiService(settings)
+        svc = GeminiService(settings, rate_limiter=gemini_integration_limiter)
         req_data = smoke_fixtures[fixture_key]["request"]
         req = V1ExtractionRequest(**req_data)
-
-        start = time.monotonic()
-        from app.pipelines.extraction import run_extraction
 
         result = run_extraction(
             document_id=req.document_id,
@@ -503,9 +500,10 @@ class TestBilingualIntegration:
             pseudonymized_text=req.anonymized_text,
             gemini_service=svc,
         )
-        elapsed_ms = (time.monotonic() - start) * 1000
-
-        print(f"\n[{fixture_key}] inference={elapsed_ms:.0f}ms")
+        print(
+            f"\\n[{fixture_key}] inference={result.inference_time_ms:.0f}ms "
+            f"rate_limit_wait={result.rate_limit_wait_ms:.0f}ms attempts={result.attempts}"
+        )
         assert isinstance(result.extracted_data, expected_type)
 
         validation = validate_extraction_output(

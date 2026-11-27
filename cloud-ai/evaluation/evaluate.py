@@ -8,6 +8,7 @@ expected ground truth dictionaries, completely decoupled from the HTTP
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -17,10 +18,12 @@ from evaluation.metrics import (
     DocumentEvaluationResult,
     FieldComparison,
     compare_field,
+    comparison_keys,
     compute_aggregate_metrics,
     extract_placeholder_token_set,
     flatten_for_comparison,
     safe_div,
+    values_equal,
 )
 from evaluation.normalization import NormalizationConfig, normalize_value
 
@@ -47,6 +50,7 @@ class EvaluationReport:
     per_document_type_metrics: dict[str, AggregateMetrics]
     per_dataset_version_metrics: dict[str, AggregateMetrics]
     documents: list[DocumentEvaluationResult]
+    per_difficulty_metrics: dict[str, AggregateMetrics] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize the complete evaluation report to JSON-compatible dicts."""
@@ -63,8 +67,32 @@ class EvaluationReport:
             "per_dataset_version_metrics": {
                 k: asdict(v) for k, v in sorted(self.per_dataset_version_metrics.items())
             },
-            "documents": [asdict(doc) for doc in self.documents],
+            "per_difficulty_metrics": {
+                k: asdict(v) for k, v in sorted(self.per_difficulty_metrics.items())
+            },
+            "documents": [
+                dict(asdict(doc), retries=doc.retries, execution_status=doc.execution_status)
+                for doc in self.documents
+            ],
         }
+
+
+_TRAILING_PAREN_RE = re.compile(r"\s*\([^)]*\)\s*$")
+
+
+def _contains_item_matches(
+    req_item: Any,
+    pred_item: Any,
+    config: NormalizationConfig,
+) -> bool:
+    """Match normalized list items, supporting nested dicts/lists and parenthetical details."""
+    if values_equal(req_item, pred_item, config):
+        return True
+    if isinstance(req_item, str) and isinstance(pred_item, str) and "(" not in req_item:
+        stripped = _TRAILING_PAREN_RE.sub("", pred_item).strip()
+        if stripped and stripped == req_item:
+            return True
+    return False
 
 
 def _evaluate_contains_field(
@@ -91,8 +119,10 @@ def _evaluate_contains_field(
             incorrect=0 if norm_pred is None else 1,
         )
 
-    pred_set = set(norm_pred)
-    if all(item in pred_set for item in norm_required):
+    if all(
+        any(_contains_item_matches(item, pred_item, config) for pred_item in norm_pred)
+        for item in norm_required
+    ):
         return FieldComparison(
             field_path=target_field,
             expected=required_items,
@@ -191,9 +221,7 @@ def evaluate_document(
 
     # If expected specifies *_contains for a key, evaluate that key via containment
     # rather than exact list equality when the full expected list isn't specified.
-    all_keys = sorted(
-        (set(flat_exp) | set(flat_pred) | set(contains_rules))
-    )
+    all_keys = comparison_keys(flat_exp, flat_pred, extra_keys=set(contains_rules))
 
     comparisons: list[FieldComparison] = []
     for key in all_keys:
@@ -304,6 +332,9 @@ def evaluate_dataset(
             results, lambda r: f"{r.dataset_name} ({r.dataset_version})"
         ),
         documents=results,
+        per_difficulty_metrics=_group_metrics(
+            [row for row in results if row.difficulty is not None], lambda row: row.difficulty
+        ),
     )
 
 

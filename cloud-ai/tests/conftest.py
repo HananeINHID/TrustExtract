@@ -56,6 +56,15 @@ def pytest_collection_modifyitems(
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(scope="session")
+def gemini_integration_limiter():
+    """Share one pacing schedule across all live integration tests."""
+    from app.config import get_settings
+    from app.services.gemini_rate_limit import GeminiRateLimiter
+
+    return GeminiRateLimiter(get_settings().gemini_benchmark_requests_per_minute)
+
+
 @pytest.fixture()
 def unconfigured_settings():
     """Return a Settings instance with empty API key and model (no .env loaded)."""
@@ -72,7 +81,7 @@ def unconfigured_app(unconfigured_settings):
 
         def test_something(unconfigured_app):
             from fastapi.testclient import TestClient
-            client = TestClient(unconfigured_app)
+            client = TestClient(unconfigured_app, base_url="http://localhost", client=("127.0.0.1", 50000))
             response = client.get("/health")
             ...
 
@@ -91,4 +100,4 @@ def unconfigured_client(unconfigured_app):
     """TestClient backed by the unconfigured app — Gemini not configured."""
     from fastapi.testclient import TestClient
 
-    return TestClient(unconfigured_app)
+    return TestClient(unconfigured_app, base_url="http://localhost", client=("127.0.0.1", 50000))

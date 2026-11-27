@@ -35,7 +35,16 @@ _CSV_COLUMNS: tuple[str, ...] = (
     "incorrect_count",
     "hallucination_count",
     "latency_ms",
+    "rate_limit_wait_ms",
     "attempts",
+    "retries",
+    "execution_status",
+    "difficulty",
+    "raw_model_text",
+    "parsed_json",
+    "validated_extracted_fields",
+    "validation_error",
+    "run_metadata",
     "error_category",
     "model_id",
     "dataset_sha256",
@@ -59,6 +68,10 @@ def export_csv_report(report: EvaluationReport, output_path: Path | str) -> Path
     """Write document-level evaluation rows (including failed calls) to CSV."""
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    provenance = json.dumps(
+        {key: value for key, value in report.run_metadata.items() if key != "dry_run_checks"},
+        ensure_ascii=False, default=str,
+    )
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=_CSV_COLUMNS)
         writer.writeheader()
@@ -91,7 +104,16 @@ def export_csv_report(report: EvaluationReport, output_path: Path | str) -> Path
                     "incorrect_count": doc.incorrect_count,
                     "hallucination_count": doc.hallucination_count,
                     "latency_ms": f"{doc.latency_ms:.3f}",
+                    "rate_limit_wait_ms": f"{doc.rate_limit_wait_ms:.3f}",
                     "attempts": doc.attempts,
+                    "retries": doc.retries,
+                    "execution_status": doc.execution_status,
+                    "difficulty": doc.difficulty,
+                    "raw_model_text": doc.raw_model_text,
+                    "parsed_json": json.dumps(doc.parsed_json, ensure_ascii=False) if doc.json_valid and (doc.raw_model_text is not None or doc.parsed_json is not None) else "",
+                    "validated_extracted_fields": json.dumps(doc.validated_extracted_fields, ensure_ascii=False) if doc.validated_extracted_fields is not None else "",
+                    "validation_error": doc.validation_error,
+                    "run_metadata": provenance,
                     "error_category": doc.error_category,
                     "model_id": doc.model_id,
                     "dataset_sha256": doc.dataset_sha256,

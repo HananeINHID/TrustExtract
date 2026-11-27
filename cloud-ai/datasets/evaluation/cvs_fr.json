@@ -1,0 +1,82 @@
+[
+  {
+    "sample_id": "EVAL_FR_CV_001",
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "CV — [GIVENNAME_1] [SURNAME_1]\nEmail : [EMAIL_1] | Téléphone : [TELEPHONENUM_1] | Ville : [CITY_1]\nProfil : développeuse junior\nFormation : licence informatique, diplômée en [DATE_1].\nCompétences : Python, SQL, Git.\nLangues : français, anglais.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CV_002",
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "[GIVENNAME_1] [SURNAME_1] — technicien support\nContact : [EMAIL_1], [TELEPHONENUM_1]\nRésidence : [CITY_1]\nDiplôme : BTS systèmes numériques ([DATE_1]).\nCompétences : Linux, diagnostic réseau, ticketing.\nLangues : français.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CV_003",
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "CURRICULUM VITAE\nNom : [GIVENNAME_1] [SURNAME_1]\nLocalisation : [CITY_1]\nCourriel : [EMAIL_1]\nObjectif : stage en analyse de données\nFormation : master Data Science en cours.\nCompétences : R, statistiques, Excel.\nLangues : français, anglais.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CV_004",
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "easy",
+    "anonymized_text": "Fiche de candidature — [GIVENNAME_1] [SURNAME_1]\nTéléphone [TELEPHONENUM_1] ; email [EMAIL_1].\nVille n’est pas une rubrique renseignée.\nDiplôme : licence gestion, année [DATE_1].\nPoste recherché : assistante comptable.\nCompétences : comptabilité, Excel, facturation.\nLangues : français, anglais.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CV_005",
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "Après un master en génie industriel obtenu en [DATE_1], [GIVENNAME_1] [SURNAME_1] a travaillé comme ingénieur méthodes chez [COMPANY_1]. Basé à [CITY_1], joignable à [EMAIL_1]. Savoir-faire : optimisation des processus, Lean, Power BI. Langues de travail : français et anglais.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CV_006",
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "PORTFOLIO PROFESSIONNEL\n[GIVENNAME_1] [SURNAME_1] | [CITY_1]\nContact [EMAIL_1].\nParcours : graphiste chez [COMPANY_1] depuis [DATE_2]. Diplôme de design graphique obtenu en [DATE_1].\nOutils maîtrisés : Figma, Illustrator, typographie.\nLangues : français, anglais. Téléphone non communiqué.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CV_007",
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "Candidature au poste de gestionnaire administratif\n[GIVENNAME_1] [SURNAME_1], [AGE_1] ans, [CITY_1].\nFormation : diplôme de gestion administrative ([DATE_1]).\nExpérience : suivi de dossiers chez [COMPANY_1].\nAtouts techniques : archivage, rédaction professionnelle, tableurs.\nLangue : français. Contact : [TELEPHONENUM_1].",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CV_008",
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "medium",
+    "anonymized_text": "PROFIL TECHNIQUE\n[GIVENNAME_1] [SURNAME_1] — administrateur systèmes. [EMAIL_1]\nFormation : diplôme d’ingénieur informatique, obtenu [DATE_1].\nStack : Docker ; Linux ; Bash ; Docker (projet de déploiement).\nExpérience : [COMPANY_1], [CITY_2].\nRésidence actuelle : [CITY_1].\nLangues : anglais et français.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CV_009",
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "difficult",
+    "anonymized_text": "Extrait de CV de [GIVENNAME_1] [SURNAME_1], contact [EMAIL_1]. Référence professionnelle : [GIVENNAME_2] [SURNAME_2], [EMAIL_2]. Formation : licence de mathématiques obtenue en [DATE_1] ; master en statistique en cours. Compétences : R, Python, modélisation. Langues non indiquées. Le lieu de travail de la référence est [CITY_2] ; la ville du candidat n’est pas renseignée.",
+    "dataset_version": "1.0"
+  },
+  {
+    "sample_id": "EVAL_FR_CV_010",
+    "document_type": "cv",
+    "language": "fr",
+    "difficulty": "difficult",
+    "anonymized_text": "CV PARTIEL — [GIVENNAME_1] [SURNAME_1]\nObjectif : analyste cybersécurité. Projet personnel : analyse de journaux sur le port 8080. Compétences : Wireshark, Python, Linux. Formation : certificat de cybersécurité terminé au printemps (année non précisée). Langue : français. Contact et résidence absents.",
+    "dataset_version": "1.0"
+  }
+]

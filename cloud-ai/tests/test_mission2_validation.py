@@ -37,7 +37,8 @@ class TestPresenceCheck:
             {"employee": "FAKE_001"}, "PERSON_001 est recruté."
         )
         assert not result.is_valid
-        assert any("FAKE_001" in v for v in result.violations)
+        assert any(v.startswith("LEGACY_PLACEHOLDER_NOT_IN_SOURCE:") for v in result.violations)
+        assert all("FAKE_001" not in v for v in result.violations)
         assert any("hallucination" in v.lower() for v in result.violations)
 
     def test_multiple_valid_tokens(self) -> None:
@@ -53,7 +54,8 @@ class TestPresenceCheck:
             "PERSON_001 travaille chez COMPANY_001.",
         )
         assert not result.is_valid
-        assert any("COMPANY_999" in v for v in result.violations)
+        assert any(v.startswith("LEGACY_INDEX_CHANGED:") for v in result.violations)
+        assert all("COMPANY_999" not in v for v in result.violations)
 
 
 class TestModifiedTokenDetection:
@@ -66,7 +68,8 @@ class TestModifiedTokenDetection:
         )
         assert not result.is_valid
         violation_text = " ".join(result.violations)
-        assert "PERSON_002" in violation_text
+        assert "LEGACY_INDEX_CHANGED:" in violation_text
+        assert "PERSON_002" not in violation_text
         # The message should mention that the prefix exists
         assert "index modification" in violation_text.lower() or "possible" in violation_text.lower()
 
@@ -81,7 +84,8 @@ class TestModifiedTokenDetection:
             {"employer": "COMPANY_002"}, "COMPANY_001 recrute PERSON_001."
         )
         assert not result.is_valid
-        assert any("COMPANY_002" in v for v in result.violations)
+        assert any(v.startswith("LEGACY_INDEX_CHANGED:") for v in result.violations)
+        assert all("COMPANY_002" not in v for v in result.violations)
 
 
 class TestFieldTypeCompatibility:
@@ -109,7 +113,8 @@ class TestFieldTypeCompatibility:
         )
         assert not result.is_valid
         violation_text = " ".join(result.violations)
-        assert "SALARY_001" in violation_text
+        assert "INCOMPATIBLE_LEGACY_PREFIX:" in violation_text
+        assert "SALARY_001" not in violation_text
         assert "employee" in violation_text
 
     def test_person_token_in_salary_field_fails(self) -> None:
@@ -120,7 +125,8 @@ class TestFieldTypeCompatibility:
         )
         assert not result.is_valid
         violation_text = " ".join(result.violations)
-        assert "PERSON_001" in violation_text
+        assert "INCOMPATIBLE_LEGACY_PREFIX:" in violation_text
+        assert "PERSON_001" not in violation_text
         assert "gross_monthly_salary" in violation_text
 
     def test_email_field_expects_email_prefix(self) -> None:
@@ -172,8 +178,8 @@ class TestCrossFieldSwapDetection:
         assert not result.is_valid
         # Both violations should be present
         texts = " ".join(result.violations)
-        assert "SALARY_001" in texts
-        assert "PERSON_001" in texts
+        assert texts.count("INCOMPATIBLE_LEGACY_PREFIX:") == 2
+        assert "SALARY_001" not in texts and "PERSON_001" not in texts
 
 
 class TestDeepTraversal:
@@ -192,7 +198,8 @@ class TestDeepTraversal:
             "Le candidat maîtrise Python.",
         )
         assert not result.is_valid
-        assert any("FAKE_999" in v for v in result.violations)
+        assert any(v.startswith("LEGACY_PLACEHOLDER_NOT_IN_SOURCE:") for v in result.violations)
+        assert all("FAKE_999" not in v for v in result.violations)
 
     def test_token_in_nested_dict(self) -> None:
         result = check_pseudonym_integrity(
@@ -207,7 +214,8 @@ class TestDeepTraversal:
             "Le contact est EMAIL_001.",
         )
         assert not result.is_valid
-        assert any("EMAIL_999" in v for v in result.violations)
+        assert any(v.startswith("LEGACY_INDEX_CHANGED:") for v in result.violations)
+        assert all("EMAIL_999" not in v for v in result.violations)
 
     def test_mixed_valid_invalid_in_list(self) -> None:
         result = check_pseudonym_integrity(
@@ -215,7 +223,8 @@ class TestDeepTraversal:
             "PERSON_001 est listé.",
         )
         assert not result.is_valid
-        assert any("GHOST_001" in v for v in result.violations)
+        assert any(v.startswith("LEGACY_PLACEHOLDER_NOT_IN_SOURCE:") for v in result.violations)
+        assert all("GHOST_001" not in v for v in result.violations)
 
 
 class TestNullCompletenessWarning:

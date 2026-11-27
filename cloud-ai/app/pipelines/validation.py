@@ -266,76 +266,40 @@ def check_pseudonym_integrity(
     all_string_values = _collect_string_values(extracted)
 
     for value in all_string_values:
-        # 4. Partial bracket check
         if _has_partial_brackets(value):
-            violations.append(
-                f"Value '{value[:80]}' contains a malformed placeholder "
-                "(missing opening or closing bracket)."
-            )
-
-        # 1–3. Token presence and category validity
+            violations.append("MALFORMED_PLACEHOLDER: A placeholder has invalid bracket syntax.")
         for cat, idx in _extract_v1_tokens(value):
-            token = f"[{cat}_{idx}]"
-
-            # 3. Unknown category
             if cat not in V1_CATEGORIES:
+                violations.append("UNKNOWN_CATEGORY: A placeholder uses an unapproved category.")
+            if f"[{cat}_{idx}]" not in source_tokens:
                 violations.append(
-                    f"Token '{token}' uses unknown category '{cat}' "
-                    f"(not in the 22 approved V1 categories). Possible hallucination."
+                    "PLACEHOLDER_INDEX_CHANGED: Source category found; possible index modification."
+                    if cat in source_prefixes else
+                    "PLACEHOLDER_NOT_IN_SOURCE: Possible placeholder hallucination."
+                )
+        for prefix, idx in _extract_legacy_tokens(value):
+            if f"{prefix}_{idx}" not in source_tokens:
+                violations.append(
+                    "LEGACY_INDEX_CHANGED: Source prefix found; possible index modification."
+                    if prefix in source_prefixes else
+                    "LEGACY_PLACEHOLDER_NOT_IN_SOURCE: Possible placeholder hallucination."
                 )
 
-            # 1–2. Presence / index modification
-            if token not in source_tokens:
-                if cat in source_prefixes:
-                    violations.append(
-                        f"Token '{token}' not found in source "
-                        f"(category '{cat}' exists — possible index modification or hallucination)."
-                    )
-                else:
-                    violations.append(
-                        f"Token '{token}' (category '{cat}') not found anywhere in "
-                        "the source document. Possible hallucination."
-                    )
-
-        # Legacy token checks (same logic, less strict on category)
-        for prefix, idx in _extract_legacy_tokens(value):
-            token = f"{prefix}_{idx}"
-            if token not in source_tokens:
-                if prefix in source_prefixes:
-                    violations.append(
-                        f"Legacy token '{token}' not found in source "
-                        f"(prefix '{prefix}' exists — possible index modification)."
-                    )
-                else:
-                    violations.append(
-                        f"Legacy token '{token}' (prefix '{prefix}') not found in "
-                        "the source document. Possible hallucination."
-                    )
-
-    # ------------------------------------------------------------------ #
-    # 5–6: Field-type compatibility + cross-field swap detection
-    # ------------------------------------------------------------------ #
     for field_name, value in extracted.items():
         expected_categories = _FIELD_PREFIX_RULES.get(field_name)
-        if expected_categories is None:
-            continue
-        if not isinstance(value, str):
+        if expected_categories is None or not isinstance(value, str):
             continue
 
-        for cat, idx in _extract_v1_tokens(value):
+        for cat, _ in _extract_v1_tokens(value):
             if cat not in expected_categories:
                 violations.append(
-                    f"V1 token '[{cat}_{idx}]' has category '{cat}' but field "
-                    f"'{field_name}' expects {sorted(expected_categories)}. "
-                    "Possible field-type mismatch or cross-field swap."
+                    f"INCOMPATIBLE_CATEGORY: Field '{field_name}' expects {sorted(expected_categories)}."
                 )
 
-        for prefix, idx in _extract_legacy_tokens(value):
+        for prefix, _ in _extract_legacy_tokens(value):
             if prefix not in expected_categories:
                 violations.append(
-                    f"Legacy token '{prefix}_{idx}' has prefix '{prefix}' but field "
-                    f"'{field_name}' expects {sorted(expected_categories)}. "
-                    "Possible field-type mismatch or cross-field swap."
+                    f"INCOMPATIBLE_LEGACY_PREFIX: Field '{field_name}' expects {sorted(expected_categories)}."
                 )
 
     # ------------------------------------------------------------------ #

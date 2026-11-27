@@ -167,7 +167,7 @@ class TestResponseContractVerification:
         app.dependency_overrides[get_settings] = lambda: _fake_settings()
         app.dependency_overrides[get_gemini_service] = lambda: mock_svc
         try:
-            client = TestClient(app, raise_server_exceptions=False)
+            client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000), raise_server_exceptions=False)
             resp = client.post("/api/v1/extract", json=fx["cloud_boundary"]["v1_request"])
         finally:
             app.dependency_overrides.pop(get_settings, None)
@@ -210,7 +210,7 @@ class TestResponseContractVerification:
         app.dependency_overrides[get_settings] = lambda: _fake_settings()
         app.dependency_overrides[get_gemini_service] = lambda: mock_svc
         try:
-            client = TestClient(app, raise_server_exceptions=False)
+            client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000), raise_server_exceptions=False)
             resp = client.post("/api/v1/extract", json=fx["cloud_boundary"]["v1_request"])
         finally:
             app.dependency_overrides.pop(get_settings, None)
@@ -424,7 +424,7 @@ class TestSecurityVerificationPhase331:
         app.dependency_overrides[get_settings] = lambda: _fake_settings()
         try:
             with caplog.at_level(logging.DEBUG, logger="trustextract.cloud"):
-                client = TestClient(app, raise_server_exceptions=False)
+                client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000), raise_server_exceptions=False)
                 resp = client.post(
                     "/api/v1/extract",
                     json={
@@ -458,7 +458,7 @@ class TestSecurityVerificationPhase331:
 
         app.dependency_overrides[get_settings] = lambda: prod_settings
         try:
-            client = TestClient(app, raise_server_exceptions=False)
+            client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000), raise_server_exceptions=False)
             resp = client.post(
                 "/api/v1/extract/legacy",
                 json={
@@ -476,7 +476,7 @@ class TestSecurityVerificationPhase331:
         assert resp.status_code == 404
         assert "disabled" in resp.json()["detail"].lower()
 
-    def test_v1_endpoint_remains_enabled_in_production(self) -> None:
+    def test_v1_endpoint_is_disabled_in_production(self) -> None:
         from app.api.routes.extraction import get_gemini_service, get_settings
         from app.main import app
 
@@ -486,7 +486,7 @@ class TestSecurityVerificationPhase331:
         app.dependency_overrides[get_settings] = lambda: prod_settings
         app.dependency_overrides[get_gemini_service] = lambda: mock_svc
         try:
-            client = TestClient(app, raise_server_exceptions=False)
+            client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000), raise_server_exceptions=False)
             resp = client.post(
                 "/api/v1/extract",
                 json={
@@ -501,4 +501,5 @@ class TestSecurityVerificationPhase331:
             app.dependency_overrides.pop(get_settings, None)
             app.dependency_overrides.pop(get_gemini_service, None)
 
-        assert resp.status_code == 200
+        assert resp.status_code == 404
+        mock_svc.extract.assert_not_called()

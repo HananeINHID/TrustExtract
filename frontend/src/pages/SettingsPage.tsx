@@ -23,7 +23,7 @@ export function SettingsPage() {
           </div>
           {!firebaseOk && (
             <p className="text-xs text-[#66645F]">
-              Copy <code className="font-mono bg-[#F4F0E6] px-1">frontend/.env.example</code> to <code className="font-mono bg-[#F4F0E6] px-1">frontend/.env</code> and fill in your Firebase project credentials.
+              Copy <code className="font-mono bg-[#F4F0E6] px-1">frontend/.env.example</code> to <code className="font-mono bg-[#F4F0E6] px-1">frontend/.env.local</code> and fill in your Firebase Web settings and App Check site key.
             </p>
           )}
         </div>
