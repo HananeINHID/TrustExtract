@@ -63,12 +63,7 @@ class UnsupportedDocumentTypeError(ValueError):
     """Raised when the requested document_type has no registered handler."""
 
     def __init__(self, document_type: str) -> None:
-        supported = ", ".join(sorted(SUPPORTED_DOCUMENT_TYPES))
-        super().__init__(
-            f"Unsupported document type: '{document_type}'. "
-            f"Supported types: {supported}."
-        )
-        self.document_type = document_type
+        super().__init__("Unsupported document type.")
 
 
 def run_extraction(
@@ -101,8 +96,7 @@ def run_extraction(
     schema_class, prompt_file = _DOCUMENT_TYPE_REGISTRY[document_type]
 
     logger.info(
-        "Starting extraction: doc_id=%s type=%s schema=%s",
-        document_id,
+        "Starting extraction: type=%s schema=%s",
         document_type,
         schema_class.__name__,
     )
