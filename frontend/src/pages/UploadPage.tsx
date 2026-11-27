@@ -19,46 +19,56 @@ export function UploadPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { startMockPipeline, state } = usePipeline();
-
+  const { startMockPipeline, startLocalPipeline, reset, cancel, state } = usePipeline();
   const [dragging, setDragging] = useState(false);
   const [docType, setDocType] = useState<DocumentType | "">("");
   const [lang, setLang] = useState<Language | "">("");
-  const [_file, setFile] = useState<File | null>(null);
-  const [_fileName, setFileName] = useState("");
-  const [starting, setStarting] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const requested = useRef(false);
+  const autoStarted = useRef(false);
+  const starting = requested.current &&
+    ["importing", "extracting_text", "detecting_entities", "pseudonymizing"].includes(state.stage);
 
-  // Auto-trigger demo if ?demo=1
   useEffect(() => {
-    if (searchParams.get("demo") === "1") {
-      void handleDemoFr();
+    if (searchParams.get("demo") === "1" && !autoStarted.current) {
+      autoStarted.current = true;
+      requested.current = true;
+      startMockPipeline(MOCK_FIXTURE_IDS.FR_CONTRACT);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [searchParams, startMockPipeline]);
 
-  // If pipeline is in awaiting_approval, navigate to privacy lens
   useEffect(() => {
-    if (state.stage === "awaiting_approval") {
+    if (requested.current && state.stage === "awaiting_approval" && state.session) {
+      requested.current = false;
       navigate("/anonymization");
     }
-  }, [state.stage, navigate]);
+  }, [state.stage, state.session, navigate]);
 
-  const handleDemoFr = async () => {
-    setStarting(true);
-    await startMockPipeline(MOCK_FIXTURE_IDS.FR_CONTRACT);
+  const startFixture = (fixtureId: string) => {
+    requested.current = true;
+    setFile(null);
+    if (fileRef.current) fileRef.current.value = "";
+    startMockPipeline(fixtureId);
   };
 
-  const handleDemoEn = async () => {
-    setStarting(true);
-    await startMockPipeline(MOCK_FIXTURE_IDS.EN_CV);
+  const selectFile = (selection: File) => {
+    requested.current = false;
+    reset();
+    setFile(selection);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
+  const handleDrop = (event: React.DragEvent) => {
+    event.preventDefault();
     setDragging(false);
-    const f = e.dataTransfer.files[0];
-    if (f) { setFile(f); setFileName(f.name); }
+    const selection = event.dataTransfer.files[0];
+    if (selection) selectFile(selection);
+  };
+
+  const beginAnalysis = () => {
+    if (!file || !docType || !lang) return;
+    requested.current = true;
+    startLocalPipeline({ file, documentType: docType, language: lang });
   };
 
   return (
@@ -74,11 +84,14 @@ export function UploadPage() {
           <Badge tone="demo">{t.demoMode}</Badge>
           <p className="text-sm text-[#66645F]">{t.newCase.tryDemo}</p>
         </div>
+        {state.mode === "real" && (
+          <p className="mb-3 text-xs">These built-in synthetic examples use the real Cloud AI endpoint after approval.</p>
+        )}
         <div className="flex flex-wrap gap-3">
-          <Button variant="secondary" size="sm" loading={starting} onClick={handleDemoFr}>
+          <Button variant="secondary" size="sm" loading={starting} onClick={() => startFixture(MOCK_FIXTURE_IDS.FR_CONTRACT)}>
             <FileText size={14} /> FR — Contrat CDI <ChevronRight size={13} />
           </Button>
-          <Button variant="secondary" size="sm" loading={starting} onClick={handleDemoEn}>
+          <Button variant="secondary" size="sm" loading={starting} onClick={() => startFixture(MOCK_FIXTURE_IDS.EN_CV)}>
             <User size={14} /> EN — CV (masked graduation year) <ChevronRight size={13} />
           </Button>
         </div>
@@ -97,13 +110,13 @@ export function UploadPage() {
         onClick={() => fileRef.current?.click()}
       >
         <Upload size={32} className="text-[#842D42] mb-4" />
-        <p className="font-editorial text-xl font-light text-[#20201E] mb-2">{t.newCase.dropzone}</p>
+        <p className="font-editorial text-xl font-light text-[#20201E] mb-2">{file ? file.name : t.newCase.dropzone}</p>
         <p className="text-[#66645F] text-sm mb-4">{t.newCase.dropzoneOr}</p>
         <Button variant="secondary" size="sm" onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}>
           {t.newCase.browse}
         </Button>
         <p className="text-xs text-[#66645F] mt-4">{t.newCase.supported}</p>
-        <input ref={fileRef} type="file" accept=".pdf,.docx,.txt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setFileName(f.name); } }} />
+        <input ref={fileRef} type="file" accept=".pdf,.docx,.txt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) selectFile(f); }} />
       </div>
 
       {/* Document type */}
@@ -113,7 +126,7 @@ export function UploadPage() {
           {DOC_TYPES.map(({ type, icon: Icon, labelKey }) => (
             <button
               key={type}
-              onClick={() => setDocType(type)}
+              onClick={() => { if (docType !== type) { requested.current = false; reset(); setDocType(type); } }}
               className={`flex items-center gap-3 p-4 border rounded-sm text-sm font-interface text-left transition-colors ${
                 docType === type
                   ? "border-[#842D42] bg-[#F5EEF0] text-[#842D42]"
@@ -134,7 +147,7 @@ export function UploadPage() {
           {(["fr", "en"] as Language[]).map((l) => (
             <button
               key={l}
-              onClick={() => setLang(l)}
+              onClick={() => { if (lang !== l) { requested.current = false; reset(); setLang(l); } }}
               className={`px-5 py-2 border rounded-sm text-sm font-interface transition-colors ${
                 lang === l
                   ? "border-[#842D42] bg-[#F5EEF0] text-[#842D42]"
@@ -148,13 +161,19 @@ export function UploadPage() {
         <p className="text-xs text-[#66645F]">{t.newCase.langNote}</p>
       </div>
 
+      {requested.current && state.error && (
+        <p role="alert" className="mb-4 border border-red-200 bg-red-50 p-3 text-sm text-red-800">{state.error}</p>
+      )}
       <Button
         size="lg"
-        disabled={!docType || !lang}
+        onClick={beginAnalysis}
+        loading={starting}
+        disabled={!file || !docType || !lang}
         className="w-full justify-center"
       >
         {t.newCase.beginAnalysis} <ChevronRight size={16} />
       </Button>
+      {starting && <Button variant="ghost" onClick={() => { requested.current = false; cancel(); }}>{t.cancel}</Button>}
     </div>
   );
 }
