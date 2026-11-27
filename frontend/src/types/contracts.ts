@@ -57,7 +57,7 @@ export interface DetectedEntity {
   pseudonym: string;
   startOffset: number;
   endOffset: number;
-  source: "ner" | "rule";
+  source: "ner" | "rule" | "manual";
 }
 
 export interface DocumentSession {
@@ -69,8 +69,9 @@ export interface DocumentSession {
   pseudonymizedText: string;
   entities: DetectedEntity[];
   mappingTable: Record<string, string>; // pseudonym → original — NEVER leaves
-  userApproved: boolean;
-  approvedAt?: string;
+  revision: number;
+  origin: "fixture" | "local";
+  approval: { revision: number; payload: V1ExtractionRequest; approvedAt: string } | null;
   approvalInvalidated: boolean;
 }
 
