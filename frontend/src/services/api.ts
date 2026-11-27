@@ -187,7 +187,7 @@ export const MOCK_CLOUD_RESPONSES: Record<string, ExtractionResponse> = {
       contract_type: "CDI",
     },
     warnings: [],
-    inference_source: "academic_gemini_api",
+    inference_source: null,
   },
   "HYBRID_DEV_EN_CV_001": {
     document_id: "HYBRID_DEV_EN_CV_001",
@@ -205,7 +205,7 @@ export const MOCK_CLOUD_RESPONSES: Record<string, ExtractionResponse> = {
       languages: ["English (native)", "Mandarin (fluent)", "French (intermediate)"],
     },
     warnings: [],
-    inference_source: "academic_gemini_api",
+    inference_source: null,
   },
 };
 
