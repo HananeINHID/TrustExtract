@@ -77,7 +77,7 @@ function PrivacyReceipt({ onClose }: { onClose: () => void }) {
           [t.receipt.docType,         session.documentType.replace(/_/g, " ")],
           [t.receipt.language,        session.language.toUpperCase()],
           [t.receipt.entitiesProtected, String(session.entities.length)],
-          [t.receipt.approvedAt,      session.approvedAt ?? "—"],
+          [t.receipt.approvedAt,      session.approval?.approvedAt ?? "—"],
           [t.receipt.inferenceSource, cloudResponse.inference_source ?? "—"],
         ].map(([label, value]) => (
           <div key={label} className="border-b border-r border-[#E2DDD4] p-4">
@@ -134,21 +134,24 @@ export function ResultsPage() {
   const fields = cloudResponse.extracted_fields;
   const displayFields = view === "reconstructed" ? (reconstructed ?? fields) : fields;
 
-  const exportData = {
-    document_id: cloudResponse.document_id,
-    document_type: cloudResponse.document_type,
-    status: cloudResponse.status,
-    inference_source: cloudResponse.inference_source,
-    view,
-    extracted_fields: displayFields,
-  };
+  const handleExport = (exportView: "pseudonymized" | "reconstructed") => {
+    if (exportView === "reconstructed" && (!reconstructed || !window.confirm(
+      "This download contains original sensitive values. Save it only in a trusted local location. Continue?",
+    ))) return;
 
-  const handleExport = () => {
+    const exportData = {
+      document_id: cloudResponse.document_id,
+      document_type: cloudResponse.document_type,
+      status: cloudResponse.status,
+      inference_source: cloudResponse.inference_source,
+      view: exportView,
+      extracted_fields: exportView === "reconstructed" ? reconstructed : fields,
+    };
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${session.documentId}_${view}.json`;
+    a.download = `${session.documentId}_${exportView}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -255,8 +258,11 @@ export function ResultsPage() {
 
         {/* Action bar */}
         <div className="flex flex-wrap items-center gap-3 mb-2 pb-6 border-b border-[#E2DDD4]">
-          <Button variant="secondary" onClick={handleExport}>
-            <Download size={14} /> {t.results.exportJson}
+          <Button variant="secondary" onClick={() => handleExport("pseudonymized")}>
+            <Download size={14} /> Export pseudonymized JSON
+          </Button>
+          <Button variant="secondary" disabled={!reconstructed} onClick={() => handleExport("reconstructed")}>
+            <Download size={14} /> Export reconstructed JSON (sensitive)
           </Button>
           <Button variant="ghost" onClick={() => setShowReceipt(!showReceipt)}>
             <FileText size={14} /> {t.results.printReceipt}
