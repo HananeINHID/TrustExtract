@@ -12,7 +12,7 @@ export class EgressBlockedError extends Error {
  * Validates an outgoing V1 payload.
  * - Only the 5 allowed keys are permitted.
  * - The anonymized_text must be non-empty.
- * - Approval is enforced at the call site (DocumentSession.userApproved), not in the payload.
+ * - Approval is enforced at the call site using the approved preview, outside the V1 payload.
  */
 export function assertCloudAllowed(payload: V1ExtractionRequest, containsRawConfidential: boolean): void {
   if (containsRawConfidential) {
