@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, CheckCircle, ChevronRight, Eye, EyeOff, Plus, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, Eye, EyeOff, Plus, X } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { useI18n } from "../i18n/index";
-import { usePipeline } from "../contexts/PipelineContext";
-import type { DetectedEntity } from "../types/contracts";
+import { hasApprovedPreview, usePipeline } from "../contexts/PipelineContext";
+import type { DetectedEntity, PseudonymCategory } from "../types/contracts";
+import { buildExtractionPayload } from "../services/api";
 import { NER_CATEGORIES, RULE_CATEGORIES } from "../types/contracts";
 
 const ALL_CATEGORIES = [...NER_CATEGORIES, ...RULE_CATEGORIES];
@@ -67,18 +68,25 @@ function ProtectedTextPanel({ text }: { text: string }) {
   );
 }
 
-function EntityRow({ entity, onRemove }: { entity: DetectedEntity; onRemove: (id: string) => void }) {
-  const isNer = NER_CATEGORIES.includes(entity.category as typeof NER_CATEGORIES[number]);
+function EntityRow({ entity, onRemove, onReclassify }: {
+  entity: DetectedEntity;
+  onRemove?: (id: string) => void;
+  onReclassify?: (id: string, category: PseudonymCategory) => void;
+}) {
   const c = categoryColor(entity.category);
   return (
     <div className="grid grid-cols-[120px_minmax(160px,1.5fr)_28px_150px_72px] gap-3 items-center py-2.5 border-b border-[#F4F0E6] last:border-0 text-xs">
       {/* Category */}
-      <span
-        className="font-mono text-[9px] px-1.5 py-0.5 border rounded-[2px] justify-self-start"
+      <select
+        aria-label="Change entity category"
+        className="font-mono text-[9px] px-1.5 py-0.5 border rounded-[2px] justify-self-start max-w-full"
         style={{ background: c.bg, borderColor: c.border, color: c.text }}
+        value={entity.category}
+        disabled={!onReclassify}
+        onChange={event => onReclassify?.(entity.id, event.target.value as PseudonymCategory)}
       >
-        {entity.category}
-      </span>
+        {ALL_CATEGORIES.map(category => <option key={category}>{category}</option>)}
+      </select>
       {/* Original value */}
       <span className="font-mono text-[11px] text-[#20201E] truncate" title={entity.originalValue}>
         "{entity.originalValue}"
@@ -94,9 +102,10 @@ function EntityRow({ entity, onRemove }: { entity: DetectedEntity; onRemove: (id
       </span>
       {/* Source + remove */}
       <div className="flex items-center justify-end gap-2">
-        <span className="font-mono text-[8px] text-[#66645F] uppercase">{isNer ? "NER" : "Rule"}</span>
+        <span className="font-mono text-[8px] text-[#66645F] uppercase">{entity.source}</span>
         <button
-          onClick={() => onRemove(entity.id)}
+          disabled={!onRemove}
+          onClick={() => onRemove?.(entity.id)}
           className="text-[#8E8A82] hover:text-red-600 transition-colors"
           aria-label={`Remove ${entity.category} entity`}
         >
@@ -110,21 +119,11 @@ function EntityRow({ entity, onRemove }: { entity: DetectedEntity; onRemove: (id
 export function AnonymizationPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { state, approve, submitToCloud } = usePipeline();
-  const [entities, setEntities] = useState<DetectedEntity[]>([]);
+  const { state, setApproval, addEntity, removeEntity, reclassifyEntity, submitToCloud, cancel } = usePipeline();
   const [showPayload, setShowPayload] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
   const [addMode, setAddMode] = useState(false);
   const [newEntityValue, setNewEntityValue] = useState("");
-  const [newEntityCategory, setNewEntityCategory] = useState<string>(NER_CATEGORIES[0]);
-
-  useEffect(() => {
-    if (state.session) {
-      setEntities(state.session.entities);
-      setConfirmed(false);
-    }
-  }, [state.session?.documentId]);
+  const [newEntityCategory, setNewEntityCategory] = useState<PseudonymCategory>(NER_CATEGORIES[0]);
 
   useEffect(() => {
     if (state.stage === "complete") navigate("/results");
@@ -142,52 +141,17 @@ export function AnonymizationPage() {
   }
 
   const { session } = state;
+  const { entities } = session;
   const entityCount = entities.length;
-
-  const egress = {
-    schema_version: "1.0",
-    document_id: session.documentId,
-    document_type: session.documentType,
-    language: session.language,
-    anonymized_text: session.pseudonymizedText,
-  };
-
-  const handleConfirmToggle = (checked: boolean) => {
-    setConfirmed(checked);
-    if (checked) approve();
-  };
-
-  const handleApproveAndSubmit = async () => {
-    if (!confirmed) return;
-    approve();
-    setSubmitting(true);
-    await submitToCloud();
-  };
-
-  const handleRemove = (id: string) => {
-    setEntities(prev => prev.filter(e => e.id !== id));
-    setConfirmed(false);
-  };
+  const editable = state.stage === "awaiting_approval";
+  const submitting = state.stage === "transmitting" || state.stage === "extracting_structured";
+  const confirmed = hasApprovedPreview(session);
+  const egress = buildExtractionPayload(session);
 
   const handleAddEntity = () => {
-    const trimmed = newEntityValue.trim();
-    if (!trimmed) return;
-    const nextIdx = entities.filter(e => e.category === newEntityCategory).length + 1;
-    const isNer = NER_CATEGORIES.includes(newEntityCategory as typeof NER_CATEGORIES[number]);
-    const added: DetectedEntity = {
-      id: `custom_${Date.now()}`,
-      category: newEntityCategory as DetectedEntity["category"],
-      originalValue: trimmed,
-      pseudonym: `[${newEntityCategory}_${nextIdx}]`,
-      startOffset: 0,
-      endOffset: trimmed.length,
-      source: isNer ? "ner" : "rule",
-    };
-    setEntities(prev => [...prev, added]);
-    setNewEntityValue("");
-    setAddMode(false);
-    setConfirmed(false);
+    addEntity(session, newEntityCategory, newEntityValue.trim());
   };
+
 
   return (
     <div className="bg-[#FFFEF8] min-h-screen">
@@ -284,6 +248,7 @@ export function AnonymizationPage() {
               </span>
             </div>
             <button
+              disabled={!editable}
               onClick={() => setAddMode(!addMode)}
               className="flex items-center gap-1 text-[10px] font-mono text-[#842D42] hover:text-[#6E2537] transition-colors"
             >
@@ -291,6 +256,10 @@ export function AnonymizationPage() {
               {t.privacyLens.addEntity}
             </button>
           </div>
+
+          <p className="px-5 py-2 text-xs text-[#66645F]">
+            Remove only false positives. Removing a span reveals that text in the outgoing preview.
+          </p>
 
           {/* Headers */}
           <div className="grid grid-cols-[120px_minmax(160px,1.5fr)_28px_150px_72px] gap-3 px-5 py-2 bg-[#FFFEF8] border-b border-[#F4F0E6]">
@@ -305,18 +274,19 @@ export function AnonymizationPage() {
             {entities.length === 0 ? (
               <p className="text-[#66645F] text-sm py-4 text-center font-mono">No entities</p>
             ) : (
-              entities.map(e => <EntityRow key={e.id} entity={e} onRemove={handleRemove} />)
+              entities.map(e => <EntityRow key={e.id} entity={e} onRemove={editable ? id => removeEntity(session, id) : undefined}
+                onReclassify={editable ? (id, category) => reclassifyEntity(session, id, category) : undefined} />)
             )}
           </div>
 
           {/* Add entity form */}
-          {addMode && (
+          {addMode && editable && (
             <div className="border-t border-[#E2DDD4] px-5 py-4 bg-[#F4F0E6] flex flex-wrap items-end gap-3">
               <div>
                 <label className="font-mono text-[9px] text-[#66645F] uppercase block mb-1">Category</label>
                 <select
                   value={newEntityCategory}
-                  onChange={e => setNewEntityCategory(e.target.value)}
+                  onChange={e => setNewEntityCategory(e.target.value as PseudonymCategory)}
                   className="border border-[#E2DDD4] bg-white rounded-sm px-2 py-1.5 text-xs font-mono"
                 >
                   {ALL_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
@@ -384,17 +354,9 @@ export function AnonymizationPage() {
             </div>
           )}
 
-          {state.session?.userApproved && state.stage !== "awaiting_approval" ? (
-            <div className="flex items-center gap-3 p-5 bg-emerald-50 text-emerald-800">
-              <CheckCircle size={16} className="flex-shrink-0" />
-              <div>
-                <p className="font-mono text-[10px] font-medium uppercase tracking-widest">{t.privacyLens.approved}</p>
-                <p className="font-mono text-[9px] text-emerald-600 mt-0.5">
-                  Approved at {session.approvedAt ?? "—"}
-                </p>
-              </div>
-            </div>
-          ) : (
+          {state.error && (
+            <p role="alert" className="border-b border-red-200 bg-red-50 p-4 text-sm text-red-800">{state.error}</p>
+          )}
             <div className="p-5 bg-[#FFFEF8]">
               <p className="text-sm text-[#66645F] mb-4 max-w-2xl leading-relaxed">
                 {t.privacyLens.approvalWarning}
@@ -404,7 +366,8 @@ export function AnonymizationPage() {
                 <input
                   type="checkbox"
                   checked={confirmed}
-                  onChange={(e) => handleConfirmToggle(e.target.checked)}
+                  disabled={!editable && !submitting}
+                  onChange={(e) => setApproval(session, e.target.checked)}
                   className="mt-0.5 h-4 w-4 accent-[#842D42] rounded-sm cursor-pointer"
                 />
                 <span className="font-interface text-xs text-[#20201E] leading-relaxed">
@@ -414,17 +377,17 @@ export function AnonymizationPage() {
               </label>
 
               <div className="flex flex-wrap items-center gap-4">
-                <Button size="lg" loading={submitting} disabled={!confirmed || submitting} onClick={handleApproveAndSubmit}>
-                  {t.privacyLens.approveBtn} <ChevronRight size={15} />
+                <Button size="lg" loading={submitting} disabled={!confirmed || !editable} onClick={() => submitToCloud(session)}>
+                  {state.error && confirmed ? "Retry extraction" : t.privacyLens.approveBtn} <ChevronRight size={15} />
                 </Button>
+                {submitting && <Button variant="ghost" onClick={cancel}>{t.cancel}</Button>}
                 <div className="font-mono text-[9px] text-[#66645F] space-y-1">
                   <p>· {entityCount} entities will be pseudonymized</p>
-                  <p>· Payload: 5 fields, no original values</p>
-                  <p>· Processing: Gemini via POST /api/v1/extract</p>
+                  <p>· Payload: 5 fields. The original document and mapping stay local.</p>
+                  <p>{state.mode === "mock" ? "Synthetic response (no network request)" : "Gemini via POST /api/v1/extract"}</p>
                 </div>
               </div>
             </div>
-          )}
         </div>
       </div>
     </div>
