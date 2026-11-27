@@ -81,7 +81,7 @@ def unconfigured_app(unconfigured_settings):
 
         def test_something(unconfigured_app):
             from fastapi.testclient import TestClient
-            client = TestClient(unconfigured_app)
+            client = TestClient(unconfigured_app, base_url="http://localhost", client=("127.0.0.1", 50000))
             response = client.get("/health")
             ...
 
@@ -100,4 +100,4 @@ def unconfigured_client(unconfigured_app):
     """TestClient backed by the unconfigured app — Gemini not configured."""
     from fastapi.testclient import TestClient
 
-    return TestClient(unconfigured_app)
+    return TestClient(unconfigured_app, base_url="http://localhost", client=("127.0.0.1", 50000))
