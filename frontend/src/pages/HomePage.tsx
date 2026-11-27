@@ -49,8 +49,8 @@ export function HomePage() {
             </p>
 
             <p className="text-[#66645F] text-base leading-relaxed mb-10 max-w-md">
-              TrustExtract pseudonymizes sensitive entities on your device using a fine-tuned bilingual model.
-              Only the approved, masked text reaches cloud AI — never your originals.
+              Explore the privacy workflow with synthetic examples. Real files require a
+              local processing adapter. Only the reviewed V1 payload is eligible for cloud extraction.
             </p>
 
             <div className="flex flex-wrap gap-3">
@@ -66,15 +66,15 @@ export function HomePage() {
             <div className="flex gap-8 mt-12 pt-8 border-t border-[#D8CDBD]">
               <div>
                 <p className="font-editorial text-3xl font-light text-[#20201E]">22</p>
-                <p className="font-mono text-[9px] tracking-widest text-[#66645F] uppercase">Protected categories</p>
+                <p className="font-mono text-[9px] tracking-widest text-[#66645F] uppercase">Approved token categories</p>
               </div>
               <div>
                 <p className="font-editorial text-3xl font-light text-[#20201E]">2</p>
                 <p className="font-mono text-[9px] tracking-widest text-[#66645F] uppercase">AI systems, one boundary</p>
               </div>
               <div>
-                <p className="font-editorial text-3xl font-light text-[#20201E]">0</p>
-                <p className="font-mono text-[9px] tracking-widest text-[#66645F] uppercase">Original values transmitted</p>
+                <p className="font-editorial text-3xl font-light text-[#20201E]">5</p>
+                <p className="font-mono text-[9px] tracking-widest text-[#66645F] uppercase">V1 request fields</p>
               </div>
             </div>
           </div>
@@ -149,8 +149,8 @@ export function HomePage() {
               Two AIs. One boundary.
             </h2>
             <p className="text-[#66645F] max-w-xl leading-relaxed mb-2">
-              A bilingual XLM-RoBERTa model and rule engine run entirely on your device.
-              The approved V1 JSON payload — containing only pseudonymized text — crosses to Gemini.
+              The architecture keeps detection and pseudonymization on the device.
+              The synthetic demo uses fixtures while the local model adapter is being integrated.
             </p>
             <p className="font-mono text-[9px] text-[#842D42]">
               ⚠ Detection accuracy depends on model performance. Not all sensitive entities may be detected.
@@ -254,9 +254,8 @@ export function HomePage() {
               <em className="italic text-[#66645F]">including mixed documents.</em>
             </h3>
             <p className="text-[#66645F] leading-relaxed">
-              The XLM-RoBERTa model is trained on bilingual data.
-              Mixed French/English documents are accepted.
-              The primary language is specified at document intake.
+              The V1 request accepts French and English, with the primary language
+              selected at intake. Real file support depends on the local adapter.
             </p>
             <div className="flex gap-4 mt-6">
               <div className="border border-[#E2DDD4] px-4 py-3">
