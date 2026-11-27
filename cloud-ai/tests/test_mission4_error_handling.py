@@ -77,17 +77,17 @@ class TestExceptionHierarchy:
         assert exc.status_code == 502
 
     def test_invalid_json_status_502(self) -> None:
-        exc = GeminiInvalidJSONError("Unexpected token")
+        exc = GeminiInvalidJSONError(line=2, column=3)
         assert isinstance(exc, TrustExtractError)
         assert exc.status_code == 502
-        assert "Unexpected token" in exc.message
+        assert "line 2, column 3" in exc.message
 
     def test_invalid_json_without_detail(self) -> None:
         exc = GeminiInvalidJSONError()
         assert "not valid JSON" in exc.message
 
     def test_schema_validation_status_502(self) -> None:
-        exc = GeminiSchemaValidationError("EmploymentContractExtraction", "field required")
+        exc = GeminiSchemaValidationError("EmploymentContractExtraction", error_count=1)
         assert isinstance(exc, TrustExtractError)
         assert exc.status_code == 502
         assert "EmploymentContractExtraction" in exc.message
@@ -96,12 +96,14 @@ class TestExceptionHierarchy:
         exc = PseudonymIntegrityError(["FAKE_001 not found"])
         assert isinstance(exc, TrustExtractError)
         assert exc.status_code == 422
-        assert exc.violations == ["FAKE_001 not found"]
+        assert exc.violation_count == 1
+        assert "FAKE_001" not in exc.message
 
-    def test_pseudonym_integrity_truncates_long_violations(self) -> None:
+    def test_pseudonym_integrity_reports_count_without_messages(self) -> None:
         violations = [f"viol_{i}" for i in range(10)]
         exc = PseudonymIntegrityError(violations)
-        assert "and 7 more" in exc.message
+        assert "10 violations" in exc.message
+        assert "viol_0" not in exc.message
 
     def test_privacy_review_status_403(self) -> None:
         exc = PrivacyReviewRequiredError()
@@ -300,7 +302,7 @@ class TestFastAPIErrorRoutes:
 
         app.dependency_overrides[get_settings] = lambda: configured_settings
         app.dependency_overrides[get_gemini_service] = lambda: mock_svc
-        client = TestClient(app, raise_server_exceptions=False)
+        client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000), raise_server_exceptions=False)
         return client, app
 
     def _cleanup(self, app) -> None:
@@ -356,7 +358,7 @@ class TestFastAPIErrorRoutes:
             self._cleanup(app)
 
     def test_invalid_json_returns_502(self) -> None:
-        client, app = self._make_app_with_mocked_gemini(GeminiInvalidJSONError("bad token"))
+        client, app = self._make_app_with_mocked_gemini(GeminiInvalidJSONError())
         try:
             response = self._post_extract(client)
             assert response.status_code == 502
@@ -366,7 +368,7 @@ class TestFastAPIErrorRoutes:
 
     def test_schema_validation_error_returns_502(self) -> None:
         client, app = self._make_app_with_mocked_gemini(
-            GeminiSchemaValidationError("EmploymentContractExtraction", "field required")
+            GeminiSchemaValidationError("EmploymentContractExtraction", error_count=1)
         )
         try:
             response = self._post_extract(client)
@@ -384,7 +386,7 @@ class TestFastAPIErrorRoutes:
         configured_settings = Settings(gemini_api_key="fake-key", gemini_model="fake-model")
         app.dependency_overrides[get_settings] = lambda: configured_settings
         try:
-            client = TestClient(app)
+            client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000))
             response = client.post(
                 "/api/v1/extract/legacy",
                 json={
