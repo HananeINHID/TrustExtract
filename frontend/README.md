@@ -47,4 +47,7 @@ available.
 
 ## Local checks
 
-Run `npm.cmd run typecheck` and `npm.cmd run build` from the frontend directory.
+From the frontend directory, run npm.cmd test, npm.cmd run typecheck, and
+npm.cmd run build. Vitest exercises the React routes in jsdom with synthetic
+files, a stub Local AI adapter, and mocked fetch and Firebase operations.
+There is no live Gemini or App Check exchange in this suite.
