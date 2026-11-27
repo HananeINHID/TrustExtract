@@ -1,6 +1,6 @@
 import { createContext, useContext, useReducer, useEffect, type ReactNode } from "react";
 import type { PipelineState, PipelineStage, DocumentSession, ExtractionResponse, PseudonymCategory } from "../types/contracts";
-import type { LocalDocumentInput, LocalDocumentProcessor } from "../services/localDocuments";
+import { UnsupportedLocalFileError, type LocalDocumentInput, type LocalDocumentProcessor } from "../services/localDocuments";
 import { addSensitiveValue, renderPseudonyms } from "../privacy/reviewSpans";
 import { runMockPipeline, runMockCloudExtraction, extractDocument, buildExtractionPayload, reconstructValues } from "../services/api";
 
@@ -176,7 +176,9 @@ export function PipelineProvider({ children, localProcessor }: {
       } catch (error) {
         if (signal.aborted) return;
         dispatch({ type: "ERROR", job: current, error: current.kind === "local"
-          ? "Local processing failed. Check that your file is supported and try again. Nothing was uploaded."
+          ? (error instanceof UnsupportedLocalFileError
+            ? "The Local AI adapter does not support this file type. Nothing was uploaded."
+            : "Local processing failed. Check that your file is supported and try again. Nothing was uploaded.")
           : error instanceof Error ? error.message : "The operation failed. Please retry." });
       }
     }
