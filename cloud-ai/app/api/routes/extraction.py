@@ -1,6 +1,6 @@
-"""FastAPI extraction routes — Phase 3.2 (V1 public + legacy internal).
+"""FastAPI extraction routes — Phase 3.2 (local V1 + legacy internal).
 
-V1 endpoint  (public, strict contract)
+V1 endpoint (local, strict contract)
 ----------------------------------------
 POST /api/v1/extract
   Accepts :class:`~app.schemas.request.V1ExtractionRequest` (5 fields,
@@ -24,26 +24,75 @@ in app.main.  Unexpected errors propagate as 500.
 from __future__ import annotations
 
 import logging
+from functools import lru_cache
+from ipaddress import ip_address
+from threading import Lock
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.config import Settings, get_settings
 from app.pipelines.extraction import (
     UnsupportedDocumentTypeError,
     run_extraction,
 )
-from app.pipelines.validation import validate_extraction_output
+from app.pipelines.validation import ValidationResult, validate_extraction_output
 from app.schemas.request import ExtractionRequest, V1ExtractionRequest
 from app.schemas.response import ExtractionResponse
+from app.services.gemini_rate_limit import GeminiRateLimiter
 from app.services.gemini_service import GeminiService
 from app.utils.exceptions import GeminiNotConfiguredError, PrivacyReviewRequiredError
 
-router = APIRouter(prefix="/api/v1")
 logger = logging.getLogger("trustextract.cloud")
+_limiter_lock = Lock()
+
+
+def _loopback(host: str | None) -> bool:
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback
+
+
+async def require_local_http(request: Request, settings: Settings = Depends(get_settings)) -> None:
+    """Keep standalone Gemini routes local until a public access policy is agreed."""
+    if not settings.local_http_gemini_enabled:
+        raise HTTPException(status_code=404, detail="Standalone Gemini HTTP endpoints are disabled.")
+    try:
+        host = request.url.hostname
+    except ValueError:
+        host = None
+    if (
+        request.client is None
+        or not _loopback(request.client.host)
+        or (host != "localhost" and not _loopback(host))
+        or any(name == "forwarded" or name.startswith("x-forwarded-") for name in request.headers)
+        or ("origin" in request.headers and request.headers["origin"] not in settings.allowed_origins)
+    ):
+        raise HTTPException(status_code=403, detail="Standalone Gemini HTTP endpoints require a direct loopback connection.")
+
+
+router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_local_http)])
+
+
+@lru_cache(maxsize=None)
+def _http_rate_limiter(requests_per_minute: int) -> GeminiRateLimiter:
+    return GeminiRateLimiter(requests_per_minute)
 
 
 def get_gemini_service(settings: Settings = Depends(get_settings)) -> GeminiService:
-    return GeminiService(settings)
+    # lru_cache alone can construct two objects on concurrent first access.
+    with _limiter_lock:
+        limiter = _http_rate_limiter(settings.gemini_http_requests_per_minute)
+    return GeminiService(settings, rate_limiter=limiter)
+
+
+def _integrity_warnings(validation: ValidationResult) -> list[str]:
+    if validation.has_violations:
+        logger.warning("Pseudonym integrity check failed (violation_count=%d).", len(validation.violations))
+    return validation.warnings + [
+        f"Pseudonym integrity violation: {violation}" for violation in validation.violations
+    ]
 
 
 @router.get("/models", tags=["gemini"])
@@ -57,7 +106,7 @@ def list_models(
 
 
 # ---------------------------------------------------------------------------
-# V1 public endpoint (strict — Mission 3)
+# V1 local endpoint (strict — Mission 3)
 # ---------------------------------------------------------------------------
 
 
@@ -92,8 +141,8 @@ def extract_v1(
             pseudonymized_text=payload.anonymized_text,
             gemini_service=gemini,
         )
-    except UnsupportedDocumentTypeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UnsupportedDocumentTypeError:
+        raise HTTPException(status_code=422, detail="Unsupported document type.") from None
 
     # 3. Validate placeholder integrity
     validation = validate_extraction_output(
@@ -101,16 +150,7 @@ def extract_v1(
         payload.anonymized_text,
     )
 
-    warnings = list(validation.warnings)
-    if validation.has_violations:
-        warnings.extend(
-            [f"Pseudonym integrity violation: {v}" for v in validation.violations]
-        )
-        logger.warning(
-            "Pseudonym violations in doc_id=%s: %s",
-            payload.document_id,
-            validation.violations,
-        )
+    warnings = _integrity_warnings(validation)
 
     status = "partial" if validation.has_violations else "success"
 
@@ -139,7 +179,7 @@ def extract_legacy(
 
     Retained for existing integration tests and historical benchmarks in
     development/testing only.  Disabled when app_env='production'.
-    Not part of the V1 public API.  New integrations must use POST /api/v1/extract.
+    Not part of the V1 API.  New integrations must use POST /api/v1/extract.
     """
     if not settings.legacy_endpoint_enabled:
         raise HTTPException(
@@ -163,8 +203,8 @@ def extract_legacy(
             pseudonymized_text=payload.pseudonymized_text,
             gemini_service=gemini,
         )
-    except UnsupportedDocumentTypeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UnsupportedDocumentTypeError:
+        raise HTTPException(status_code=422, detail="Unsupported document type.") from None
 
     # 4. Validate pseudonym integrity
     validation = validate_extraction_output(
@@ -172,16 +212,7 @@ def extract_legacy(
         payload.pseudonymized_text,
     )
 
-    warnings = list(validation.warnings)
-    if validation.has_violations:
-        warnings.extend(
-            [f"Pseudonym integrity violation: {v}" for v in validation.violations]
-        )
-        logger.warning(
-            "Pseudonym violations in doc_id=%s: %s",
-            payload.document_id,
-            validation.violations,
-        )
+    warnings = _integrity_warnings(validation)
 
     # 5. Filter to requested fields
     full_data = pipeline_result.to_dict()
