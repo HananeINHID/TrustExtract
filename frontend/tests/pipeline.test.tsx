@@ -238,6 +238,48 @@ describe("mocked integration using React routes, a Local AI fake, and intercepte
     expect((button(/begin analysis/i) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("checks Local AI once in Real Mode and cancels the check on return to Mock Mode", async () => {
+    const pending = deferredResponse();
+    fetchMock.mockImplementationOnce(() => pending.promise);
+    mount(undefined, "/upload");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(button(/Local AI.*XLM-RoBERTa/i));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/\/health$/),
+      expect.objectContaining({ signal: expect.any(AbortSignal), redirect: "error" }),
+    );
+    const signal = fetchMock.mock.calls[0][1]?.signal;
+    expect(signal?.aborted).toBe(false);
+
+    fireEvent.click(button(/Mock Mode/i));
+    expect(signal?.aborted).toBe(true);
+    await act(async () => pending.resolve(Response.json({ status: "ok" })));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("API connect\u00e9e")).toBeNull();
+    expect(firebaseInitialize).not.toHaveBeenCalled();
+  });
+
+  it("refuses to probe or upload a PDF to a non-loopback Local AI URL", async () => {
+    vi.resetModules();
+    vi.stubEnv("VITE_LOCAL_API_BASE_URL", "https://example.invalid");
+    try {
+      const { checkLocalApiHealth, localApiProcessor } = await import("../src/services/localApiAdapter");
+      const signal = new AbortController().signal;
+      await expect(checkLocalApiHealth(signal)).resolves.toBe(false);
+      await expect(localApiProcessor({
+        file: new File(["synthetic"], "fixture.pdf"),
+        language: "en",
+        documentType: "cv",
+      }, signal)).rejects.toThrow("loopback");
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it("completes a built-in fixture in Mock Mode without making any requests", async () => {
     mount(undefined, "/upload");
     fireEvent.click(button(/CV.*masked graduation/));
