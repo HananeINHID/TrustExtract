@@ -52,7 +52,7 @@ available.
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID` | Public Web SDK configuration for TrustExtract-Web |
 | `VITE_FIREBASE_APP_CHECK_SITE_KEY` | Public Enterprise site key |
 | `VITE_FIREBASE_APP_CHECK_DEBUG` | Defaults to false. Enable only for development on a loopback origin. |
-| `VITE_API_BASE_URL` | Local academic endpoint, default `http://127.0.0.1:8000` |
+| `VITE_LOCAL_API_BASE_URL` | Loopback Local AI Companion, default `http://127.0.0.1:8000`. The previous `VITE_API_BASE_URL` is accepted as a fallback. |
 
 Use `npm.cmd run dev` on Windows and `npm run dev` on Linux. See the
 [repository setup](../README.md#setup) for the complete setup on both systems.
@@ -95,32 +95,19 @@ Use `npm.cmd run dev` on Windows and `npm run dev` on Linux. See the
    `hasApprovedPreview(session: DocumentSession): boolean` verifies that
    binding. In [src/services/api.ts](src/services/api.ts),
    `buildExtractionPayload(session: DocumentSession): V1ExtractionRequest`
-   builds the review preview and
-   `extractDocument(approvedPayload: V1ExtractionRequest, signal: AbortSignal): Promise<ExtractionResponse>`
-   implements the current FastAPI submit path. The future Firebase transport
-   must consume the approved snapshot from the same reducer. Call
-   `getFirebaseClients(): FirebaseClients` in
-   [src/config/firebase.ts](src/config/firebase.ts) before constructing
-   any protected Firebase client.
+   builds the review preview. The reducer passes the approved five-field
+   snapshot to the Firebase adapter only after explicit approval. Editing the
+   preview invalidates approval. Real Mode rejects unchanged original text.
 
-4. **Firebase AI Logic.** The existing, disconnected interfaces are
-   `generateInCloud(payload: V1ExtractionRequest, containsRawConfidential: boolean): Promise<string>`
-   in [src/ai/cloudInference.ts](src/ai/cloudInference.ts),
-   `initializeOnDeviceModel(onProgress?: (value: number) => void): Promise<void>`
-   and `generateOnDevice(prompt: string): Promise<string>`
-   in [src/ai/localInference.ts](src/ai/localInference.ts), and
-   `routeInference(options): Promise<{ text: string; intended: "on-device" | "in-cloud" }>`
-   in [src/ai/hybridRouter.ts](src/ai/hybridRouter.ts).
-   The router options are `promptOrPayload: string | V1ExtractionRequest`,
-   `containsRawConfidential: boolean`, and `userApprovedCloud: boolean`.
-   When wiring the adapter, enforce the exact approved revision before cloud
-   use, pass only the protected text into the model prompt, and validate and
-   adapt its text response into the existing `ExtractionResponse` envelope.
-   Verify SDK support on the target browser before sending confidential text to
-   any device-model adapter. Require on-device-only execution and fail closed
-   if unavailable. Current inference-source logging is insufficient evidence
-   of the actual execution location. Preserve the reducer's cancellation and
-   stale-result guards.
+4. **Firebase AI Logic.** [src/ai/cloudInference.ts](src/ai/cloudInference.ts)
+   exports
+   `generateInCloud(payload: V1ExtractionRequest, containsRawConfidential: boolean, signal?: AbortSignal): Promise<ExtractionResponse>`.
+   It uses the existing App Check initialization, the Gemini Developer API,
+   and `gemini-3.5-flash-lite`. The payload is sent as JSON separate from the
+   extraction instructions. The browser validates document-specific fields,
+   removes invalid placeholders with diagnostic warnings, and builds the V1
+   response. Mock Mode uses synthetic results. The standalone FastAPI Cloud
+   AI backend is used separately for academic evaluation.
 
 5. **Local reconstruction and joint end-to-end check.**
    [src/services/api.ts](src/services/api.ts) exports
@@ -159,8 +146,8 @@ live Gemini or App Check exchanges.
 ## Known limitations
 
 Session history and mapping data are in memory. Login and registration are
-demo entry screens. Real file intake and hosted Firebase inference require
-the joint handoff above. The installed Firebase/Firestore dependency chain
-contains a Node gRPC package with server-side advisories. Firestore and
-gRPC were absent from the checked static browser bundle. Reassess the chain
-before introducing a Node service that uses it.
+demo entry screens. Hosted Real Mode requires the loopback companion to allow
+the hosted origin and the browser to allow loopback access. Production App
+Check and live extraction still require joint end-to-end verification with
+a synthetic PDF. The frontend locks the patched Node gRPC dependency via an
+npm override.
