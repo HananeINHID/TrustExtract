@@ -32,12 +32,22 @@ export function UploadPage() {
   const starting = requested.current &&
     ["importing", "extracting_text", "detecting_entities", "pseudonymizing"].includes(state.stage);
 
-  // Check local API health on mount and when switching to real mode
+  const [healthAttempt, setHealthAttempt] = useState(0);
+  const shouldStartDemo = searchParams.get("demo") === "1" && !autoStarted.current;
+
   useEffect(() => {
-    let cancelled = false;
-    checkLocalApiHealth().then(ok => { if (!cancelled) setApiHealthy(ok); });
-    return () => { cancelled = true; };
-  }, []);
+    setApiHealthy(null);
+    if (state.mode !== "real" || shouldStartDemo) return;
+
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+      void checkLocalApiHealth(controller.signal).then(ok => {
+        if (!controller.signal.aborted) setApiHealthy(ok);
+      });
+    });
+    return () => controller.abort();
+  }, [state.mode, shouldStartDemo, healthAttempt]);
 
   const switchMode = (mode: "mock" | "real") => {
     if (state.mode === mode) return;
@@ -45,19 +55,16 @@ export function UploadPage() {
     setFile(null);
     if (fileRef.current) fileRef.current.value = "";
     setMode(mode);
-    if (mode === "real") {
-      checkLocalApiHealth().then(setApiHealthy);
-    }
   };
 
   useEffect(() => {
-    if (searchParams.get("demo") === "1" && !autoStarted.current) {
+    if (shouldStartDemo && !autoStarted.current) {
       autoStarted.current = true;
       requested.current = true;
       setMode("mock");
       startMockPipeline(MOCK_FIXTURE_IDS.FR_CONTRACT);
     }
-  }, [searchParams, setMode, startMockPipeline]);
+  }, [shouldStartDemo, setMode, startMockPipeline]);
 
   useEffect(() => {
     if (requested.current && state.stage === "awaiting_approval" && state.session) {
@@ -142,12 +149,12 @@ export function UploadPage() {
                   Local AI
                 </span>
                 <Badge tone="local">XLM-RoBERTa</Badge>
-                {apiHealthy === true && (
+                {state.mode === "real" && apiHealthy === true && (
                   <span className="inline-flex items-center gap-1 text-[9px] font-mono text-emerald-700">
                     <Wifi size={10} /> API connectée
                   </span>
                 )}
-                {apiHealthy === false && (
+                {state.mode === "real" && apiHealthy === false && (
                   <span className="inline-flex items-center gap-1 text-[9px] font-mono text-red-600">
                     <WifiOff size={10} /> API hors ligne
                   </span>
@@ -188,7 +195,7 @@ export function UploadPage() {
               <p className="text-xs text-red-700">
                 Lancez le serveur FastAPI avec : <code className="bg-red-100 px-1 py-0.5 rounded text-[11px]">uvicorn trustextract_local.api:app --host 127.0.0.1 --port 8000</code>
               </p>
-              <button onClick={() => checkLocalApiHealth().then(setApiHealthy)} className="mt-2 text-xs text-red-800 underline hover:no-underline">
+              <button onClick={() => setHealthAttempt(attempt => attempt + 1)} className="mt-2 text-xs text-red-800 underline hover:no-underline">
                 Réessayer la connexion
               </button>
             </div>
