@@ -31,16 +31,16 @@ export function SettingsPage() {
 
       <div className="border border-[#E2DDD4] rounded-sm overflow-hidden mb-6">
         <div className="bg-[#F4F0E6] border-b border-[#E2DDD4] px-5 py-3">
-          <p className="font-mono text-xs tracking-widest text-[#66645F] uppercase">Cloud AI endpoint</p>
+          <p className="font-mono text-xs tracking-widest text-[#66645F] uppercase">Local AI Companion</p>
         </div>
         <div className="p-5 bg-[#FFFEF8] text-sm">
           <div className="flex items-center justify-between">
             <span className="text-[#20201E]">Base URL</span>
             <code className="font-mono text-xs bg-[#F4F0E6] px-2 py-1 rounded">
-              {import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000"}
+              {import.meta.env.VITE_LOCAL_API_BASE_URL ?? import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000"}
             </code>
           </div>
-          <p className="text-xs text-[#66645F] mt-2">Set <code className="font-mono bg-[#F4F0E6] px-1">VITE_API_BASE_URL</code> in <code className="font-mono bg-[#F4F0E6] px-1">.env</code> to override.</p>
+          <p className="text-xs text-[#66645F] mt-2">Set <code className="font-mono bg-[#F4F0E6] px-1">VITE_LOCAL_API_BASE_URL</code> in <code className="font-mono bg-[#F4F0E6] px-1">.env</code> to override.</p>
         </div>
       </div>
 
@@ -53,7 +53,7 @@ export function SettingsPage() {
           <p>Branch: Hanane · Interface contract: V1.1</p>
           <p>Supported languages: French (fr), English (en)</p>
           <p>Supported document types: employment_contract, invoice, cv</p>
-          <p className="text-xs pt-2 italic">Original text, mapping tables and entity values never leave your browser session.</p>
+          <p className="text-xs pt-2 italic">Original PDFs are processed by the loopback companion. Firebase AI Logic receives only the approved pseudonymized request. Reconstruction stays in the browser.</p>
         </div>
       </div>
     </div>

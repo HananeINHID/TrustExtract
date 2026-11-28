@@ -36,6 +36,6 @@ export async function routeInference(options: {
     throw new Error("Cloud inference requires an approved ExtractionRequest payload.");
   }
 
-  const text = await generateInCloud(promptOrPayload, false);
-  return { text, intended: "in-cloud" };
+  const response = await generateInCloud(promptOrPayload, false);
+  return { text: JSON.stringify(response), intended: "in-cloud" };
 }

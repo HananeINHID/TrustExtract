@@ -1,29 +1,16 @@
-import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FilePlus, AlertCircle, CheckCircle } from "lucide-react";
+import { FilePlus } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
 import { useI18n } from "../i18n/index";
 import { usePipeline } from "../contexts/PipelineContext";
-import { fetchHealth } from "../services/api";
+import { isFirebaseConfigured } from "../config/firebase";
 
 export function DashboardPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const { state, setMode } = usePipeline();
-  const [health, setHealth] = useState<{ status: string; gemini_configured: boolean } | null>(null);
-  const [healthError, setHealthError] = useState(false);
-
-  useEffect(() => {
-    if (state.mode !== "real") return;
-    let current = true;
-    setHealth(null);
-    setHealthError(false);
-    fetchHealth()
-      .then(result => { if (current) setHealth(result); })
-      .catch(() => { if (current) setHealthError(true); });
-    return () => { current = false; };
-  }, [state.mode]);
+  const firebaseConfigured = state.mode === "real" && isFirebaseConfigured();
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-14">
@@ -47,47 +34,34 @@ export function DashboardPage() {
             onClick={() => setMode("real")}
             className={`px-4 py-2 text-sm border rounded-sm font-interface transition-colors ${state.mode === "real" ? "border-[#842D42] bg-[#F5EEF0] text-[#842D42]" : "border-[#E2DDD4] text-[#66645F] hover:border-[#842D42]"}`}
           >
-            Real Mode — Local FastAPI
+            Real Mode — Local AI + Firebase
           </button>
         </div>
         {state.mode === "mock" && <p className="text-xs text-[#66645F] mt-3">Using synthetic fixtures. No real documents or API calls.</p>}
-        {state.mode === "real" && <p className="text-xs text-[#66645F] mt-3">Uses the local FastAPI endpoint after approval. Real files also require the Local AI adapter.</p>}
+        {state.mode === "real" && <p className="text-xs text-[#66645F] mt-3">The Local AI Companion processes PDFs on this device. Firebase AI Logic extracts fields after you approve the privacy preview.</p>}
       </div>
 
       {/* Service status */}
       <div className="mb-10 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="border border-[#E2DDD4] rounded-sm p-4 bg-[#FFFEF8]">
-          <p className="font-mono text-xs tracking-widest text-[#66645F] uppercase mb-3">Local AI</p>
+          <p className="font-mono text-xs tracking-widest text-[#66645F] uppercase mb-3">Local AI Companion</p>
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full pulse-dot bg-[#C3C9AA]" />
             <span className="text-sm text-[#20201E]">XLM-RoBERTa</span>
           </div>
-          <Badge tone="demo" className="mt-2">Integration pending</Badge>
+          <Badge tone="demo" className="mt-2">Connection checked on upload</Badge>
         </div>
 
         <div className="border border-[#E2DDD4] rounded-sm p-4 bg-[#FFFEF8]">
-          <p className="font-mono text-xs tracking-widest text-[#66645F] uppercase mb-3">Cloud AI</p>
-          <div className="flex items-center gap-2">
-            {state.mode === "mock" ? (
-              <span className="text-sm text-[#66645F]">Inactive in Mock Mode</span>
-            ) : healthError ? (
-              <><AlertCircle size={14} className="text-red-500" /><span className="text-sm text-red-700">Unreachable</span></>
-            ) : health ? (
-              <><CheckCircle size={14} className="text-[#3D4A2A]" /><span className="text-sm text-[#20201E]">{health.status}</span></>
-            ) : (
-              <><span className="w-2 h-2 rounded-full bg-[#D8CDBD] shimmer" /><span className="text-sm text-[#66645F]">Checking…</span></>
-            )}
-          </div>
-          {state.mode === "real" && health && <Badge tone={health.gemini_configured ? "local" : "warning"} className="mt-2">{health.gemini_configured ? "Gemini configured" : "Gemini not configured"}</Badge>}
+          <p className="font-mono text-xs tracking-widest text-[#66645F] uppercase mb-3">Firebase AI Logic</p>
+          <span className="text-sm text-[#20201E]">{state.mode === "mock"
+            ? "Inactive in Mock Mode"
+            : firebaseConfigured ? "Configured for approved extraction" : "Firebase configuration missing"}</span>
         </div>
 
         <div className="border border-[#E2DDD4] rounded-sm p-4 bg-[#FFFEF8]">
-          <p className="font-mono text-xs tracking-widest text-[#66645F] uppercase mb-3">Firebase</p>
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#D8CDBD]" />
-            <span className="text-sm text-[#66645F]">AI Logic adapter pending</span>
-          </div>
-          <Badge tone="demo" className="mt-2">Planned</Badge>
+          <p className="font-mono text-xs tracking-widest text-[#842D42] uppercase mb-3">Academic FastAPI backend</p>
+          <span className="text-sm text-[#66645F]">Local benchmark and evaluation only</span>
         </div>
       </div>
 

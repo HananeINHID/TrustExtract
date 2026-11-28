@@ -10,6 +10,7 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_CHECK_SITE_KEY?: string;
   readonly VITE_FIREBASE_APP_CHECK_DEBUG?: string;
   readonly VITE_API_BASE_URL?: string;
+  readonly VITE_LOCAL_API_BASE_URL?: string;
 }
 
 interface ImportMeta {
