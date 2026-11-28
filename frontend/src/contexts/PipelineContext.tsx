@@ -2,7 +2,8 @@ import { createContext, useContext, useReducer, useEffect, type ReactNode } from
 import type { PipelineState, PipelineStage, DocumentSession, ExtractionResponse, PseudonymCategory } from "../types/contracts";
 import { UnsupportedLocalFileError, type LocalDocumentInput, type LocalDocumentProcessor } from "../services/localDocuments";
 import { addSensitiveValue, renderPseudonyms } from "../privacy/reviewSpans";
-import { runMockPipeline, runMockCloudExtraction, extractDocument, buildExtractionPayload, reconstructValues } from "../services/api";
+import { runMockPipeline, runMockCloudExtraction, buildExtractionPayload, reconstructValues } from "../services/api";
+import { generateInCloud } from "../ai/cloudInference";
 import { getLastLocalResult } from "../services/localApiAdapter";
 
 type Review = Pick<DocumentSession, "sessionId" | "revision">;
@@ -97,6 +98,9 @@ function reducer(state: State, action: Action): State {
     }
     case "SUBMIT":
       if (!session || !hasApprovedPreview(session) || state.job) return state;
+      if (state.mode === "real" && session.originalText === session.pseudonymizedText) {
+        return { ...state, error: "No text was pseudonymized. Review the document and mark sensitive text before sending it." };
+      }
       return { ...state, error: null, stage: "transmitting", job: { kind: "extract", session, mode: state.mode } };
     case "CANCEL":
       if (!state.job) return state;
@@ -151,7 +155,7 @@ export function PipelineProvider({ children, localProcessor }: {
           stage("extracting_structured");
           const response = mode === "mock"
             ? await runMockCloudExtraction(session, signal)
-            : await extractDocument(session.approval.payload, signal);
+            : await generateInCloud(session.approval.payload, false, signal);
           if (!signal.aborted) dispatch({ type: "RESPONSE", job: current, response });
           return;
         }
