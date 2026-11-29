@@ -38,6 +38,9 @@ See [Frontend setup and integration](frontend/README.md) for Firebase
 environment variables, App Check, Debug Provider, and the Local AI handoff.
 See [Cloud AI setup](cloud-ai/README.md) for server-only configuration, the
 academic API, and offline test commands.
+For the end-user Local AI Companion installation, model integrity checks,
+startup, browser permissions, and troubleshooting, see
+[Local AI Companion setup](local-ai/README.md).
 
 ## Integration status
 
