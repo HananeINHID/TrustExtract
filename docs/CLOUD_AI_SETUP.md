@@ -1,28 +1,3 @@
-# Cloud AI setup (Member 2)
+# Standalone Cloud AI setup
 
-```powershell
-cd cloud-ai
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-copy .env.example .env
-```
-
-Put a real `GEMINI_API_KEY` in `.env`. Leave `GEMINI_MODEL` empty until:
-
-```powershell
-python scripts/test_gemini_connection.py
-```
-
-lists models your key can actually call. Then set `GEMINI_MODEL` to one of those names.
-
-```powershell
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-Docker (academic service only):
-
-```powershell
-docker build -t trustextract-cloud-ai .
-docker run --rm -p 8000:8000 --env-file .env trustextract-cloud-ai
-```
+See the [Cloud AI guide](../cloud-ai/README.md) for the academic FastAPI service, environment variables, and offline tests. The hosted web application uses [Firebase AI Logic](FIREBASE_SETUP.md) for cloud inference. Run the academic service on a different port if the Local AI Companion is already using port 8000.
