@@ -30,8 +30,15 @@ if (-not (Test-Path $Python)) { throw "The Local AI virtual environment is incom
 if ($LASTEXITCODE -ne 0) { throw "Existing local-ai/.venv must use Python 3.11, 3.12, or 3.13. Recreate it with a supported interpreter." }
 
 Write-Host "Installing CPU-only PyTorch when it is missing..."
-& $Python -c "import torch" 2>$null
-if ($LASTEXITCODE -ne 0) {
+$TorchAvailable = & {
+  # An import failure is expected in a fresh venv. Windows PowerShell
+  # treats redirected native stderr as an error when the preference is Stop.
+  $ErrorActionPreference = "Continue"
+  $PSNativeCommandUseErrorActionPreference = $false
+  & $Python -c "import torch" 2>$null
+  $LASTEXITCODE -eq 0
+}
+if (-not $TorchAvailable) {
   Invoke-Checked $Python @("-m", "pip", "install", "torch", "--index-url", "https://download.pytorch.org/whl/cpu")
 }
 Write-Host "Installing or updating Local AI Companion dependencies..."
