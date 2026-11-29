@@ -10,10 +10,9 @@ for Firebase AI Logic extraction.
 
 - Input: PDF files with selectable text, up to 20 MiB, 100 pages, and 200,000
   extracted characters.
-- Scanned-only PDFs are rejected. The OCR module is not implemented, so users
+- Scanned-only PDFs are rejected. The companion has no OCR, so users
   must OCR those files locally before selecting them.
-- Other file types are rejected. Do not describe DOCX, images, or scanned PDFs
-  as supported.
+- Supported uploads are text-bearing PDFs. DOCX and standalone images are rejected.
 - NER uses the provided XLM-RoBERTa token-classification model. The API also
   applies email/phone rules and contextual company/URL rules. This is not a
   guarantee that every sensitive value will be found; users must review and
@@ -71,6 +70,8 @@ private pairing token if none exists, and verifies the model hashes. It does
 not overwrite non-empty local settings.
 
 ## Install on Linux
+
+The Linux scripts are supplied. Release verification was performed on Windows.
 
 1. Install 64-bit Python 3.11, 3.12, or 3.13 and the `venv`/`pip` packages for
    that Python version.
@@ -142,16 +143,14 @@ in the ignored `local-ai/.env`. The upload request must include it in
 `X-TrustExtract-Local-Token`. The anonymized download uses a random, short-lived
 session URL as a one-time capability (some browsers omit Origin on direct file
 downloads; if Origin is present, it must match the allowlist). Original PDFs are removed after processing;
-temporary anonymized PDFs expire after 30 minutes, after download, or on graceful
-server shutdown. A process crash can leave a temporary directory until the next
+download links expire after 30 minutes and are consumed before streaming.
+The companion deletes the PDF after the download, when pruning expired
+sessions, or on graceful shutdown. A process crash can leave a temporary directory until the next
 startup's stale-session cleanup.
 
-**Frontend pairing integration is still required in this checkout.** The
-current `frontend/src/services/localApiAdapter.ts` does not send the pairing
-header or offer a pairing UI. Until the frontend owner integrates that header
-without exposing the token in a public build, hosted Real Mode uploads are
-intentionally rejected. Do not place `LOCAL_API_TOKEN` in a `VITE_` variable or
-commit it. The hosted-origin CORS allowlist alone does not make uploads usable.
+The frontend includes pairing in Settings and on the Real Mode upload page.
+Follow the [Real Mode quick start](../README.md#real-mode). Keep the token out
+of Vite variables and public builds.
 
 ## Browser permissions and privacy
 
