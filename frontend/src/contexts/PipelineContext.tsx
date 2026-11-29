@@ -1,10 +1,12 @@
 import { createContext, useContext, useReducer, useEffect, type ReactNode } from "react";
 import type { PipelineState, PipelineStage, DocumentSession, ExtractionResponse, PseudonymCategory } from "../types/contracts";
-import { UnsupportedLocalFileError, type LocalDocumentInput, type LocalDocumentProcessor } from "../services/localDocuments";
+import { LocalCompanionError, UnsupportedLocalFileError, type LocalDocumentInput, type LocalDocumentProcessor } from "../services/localDocuments";
 import { addSensitiveValue, renderPseudonyms } from "../privacy/reviewSpans";
 import { runMockPipeline, runMockCloudExtraction, buildExtractionPayload, reconstructValues } from "../services/api";
 import { generateInCloud } from "../ai/cloudInference";
-import { getLastLocalResult } from "../services/localApiAdapter";
+import { localApiProcessor } from "../services/localApiAdapter";
+import { useLocalCompanion } from "./useLocalCompanion";
+import { useLocalPdfDownload } from "./useLocalPdfDownload";
 
 type Review = Pick<DocumentSession, "sessionId" | "revision">;
 type Job =
@@ -127,6 +129,9 @@ interface PipelineContextValue {
   cancel: () => void;
   reset: () => void;
   setMode: (mode: PipelineState["mode"]) => void;
+  companion: Pick<ReturnType<typeof useLocalCompanion>, "readiness" | "pairing" | "check" | "connect" | "disconnect">;
+  canStartLocal: boolean;
+  localPdf: ReturnType<typeof useLocalPdfDownload>;
   reconstructed: Record<string, import("../types/contracts").JsonValue> | null;
 }
 
@@ -138,6 +143,10 @@ export function PipelineProvider({ children, localProcessor }: {
 }) {
   const [state, dispatch] = useReducer(reducer, initial);
   const { job } = state;
+  const companion = useLocalCompanion();
+  const localPdf = useLocalPdfDownload(state.session?.downloadUrl);
+  const requiresPairing = localProcessor === localApiProcessor;
+  const canStartLocal = !requiresPairing || companion.canUpload;
 
   useEffect(() => {
     if (!job) return;
@@ -166,28 +175,32 @@ export function PipelineProvider({ children, localProcessor }: {
           if (!localProcessor) throw new Error("Local processing is unavailable.");
           stage("extracting_text");
           const { input } = current;
-          const { originalText, spans } = await localProcessor(input, signal);
+          const { originalText, spans, downloadUrl } = requiresPairing
+            ? await localApiProcessor(input, signal, companion.tokenForUpload())
+            : await localProcessor(input, signal);
           if (signal.aborted) return;
           if (!originalText.trim()) throw new Error("No text was found.");
-          const localResult = getLastLocalResult();
-          const documentId = localResult?.sessionId ?? crypto.randomUUID();
+          // The server's session UUID is the private download capability.
+          const documentId = crypto.randomUUID();
           const preview = renderPseudonyms(originalText, spans);
           session = {
             documentId, sessionId: documentId, revision: 0,
             documentType: input.documentType, language: input.language, originalText,
             ...preview, approval: null, approvalInvalidated: false,
             origin: "local",
-            downloadUrl: localResult?.downloadUrl,
+            downloadUrl,
             processingMode: "local",
           };
+          if (requiresPairing) companion.authenticated();
         }
         if (!signal.aborted) dispatch({ type: "SESSION", job: current, session });
       } catch (error) {
         if (signal.aborted) return;
+        if (current.kind === "local" && error instanceof LocalCompanionError) companion.uploadFailed(error);
         dispatch({ type: "ERROR", job: current, error: current.kind === "local"
           ? (error instanceof UnsupportedLocalFileError
             ? "The Local AI adapter does not support this file type. Nothing was uploaded."
-            : "Local processing failed. Check that your file is supported and try again. Nothing was uploaded.")
+            : error instanceof LocalCompanionError ? error.message : "Local processing failed. Check the PDF and companion setup.")
           : error instanceof Error ? error.message : "The operation failed. Please retry." });
       }
     }
@@ -195,7 +208,7 @@ export function PipelineProvider({ children, localProcessor }: {
     // Strict Mode can dispose an effect before any network request starts.
     queueMicrotask(() => { if (!signal.aborted) void run(job); });
     return () => controller.abort();
-  }, [job, localProcessor]);
+  }, [job, localProcessor, requiresPairing]);
 
   const reconstructed = state.cloudResponse && state.session
     ? reconstructValues(state.cloudResponse.extracted_fields, state.session.mappingTable)
@@ -203,9 +216,16 @@ export function PipelineProvider({ children, localProcessor }: {
 
   return (
     <PipelineContext.Provider value={{
-      state, reconstructed,
+      state, reconstructed, canStartLocal, localPdf,
+      companion: {
+        readiness: companion.readiness, pairing: companion.pairing,
+        check: companion.check, connect: companion.connect,
+        disconnect: () => { companion.disconnect(); dispatch({ type: "RESET" }); },
+      },
       startMockPipeline: fixtureId => dispatch({ type: "FIXTURE", fixtureId }),
-      startLocalPipeline: input => dispatch({ type: "LOCAL", input, available: Boolean(localProcessor) }),
+      startLocalPipeline: input => {
+        if (canStartLocal) dispatch({ type: "LOCAL", input, available: Boolean(localProcessor) });
+      },
       setApproval: (review, checked) => dispatch({ type: "CONFIRM", review, checked, at: new Date().toISOString() }),
       addEntity: (review, category, value) => dispatch({ type: "ADD", review, category, value }),
       removeEntity: (review, id) => dispatch({ type: "REMOVE", review, id }),
@@ -213,7 +233,10 @@ export function PipelineProvider({ children, localProcessor }: {
       submitToCloud: review => dispatch({ type: "SUBMIT", review }),
       cancel: () => dispatch({ type: "CANCEL" }),
       reset: () => dispatch({ type: "RESET" }),
-      setMode: mode => dispatch({ type: "MODE", mode }),
+      setMode: mode => {
+        if (mode === "mock" && state.mode === "real") companion.disconnect();
+        dispatch({ type: "MODE", mode });
+      },
     }}>
       {children}
     </PipelineContext.Provider>

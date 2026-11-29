@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Upload, FileText, FileCheck, User, ChevronRight, Cpu, FlaskConical, Wifi, WifiOff } from "lucide-react";
+import { Upload, FileText, FileCheck, User, ChevronRight, Cpu, FlaskConical } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Separator } from "../components/ui/Separator";
 import { Badge } from "../components/ui/Badge";
 import { useI18n } from "../i18n/index";
 import { usePipeline } from "../contexts/PipelineContext";
-import { checkLocalApiHealth } from "../services/localApiAdapter";
+import { LocalCompanionPanel } from "../components/LocalCompanionPanel";
 import type { DocumentType, Language } from "../types/contracts";
 import { MOCK_FIXTURE_IDS } from "../types/contracts";
 
@@ -20,7 +20,7 @@ export function UploadPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { startMockPipeline, startLocalPipeline, reset, cancel, setMode, state } = usePipeline();
+  const { startMockPipeline, startLocalPipeline, reset, cancel, setMode, state, canStartLocal } = usePipeline();
   const [dragging, setDragging] = useState(false);
   const [docType, setDocType] = useState<DocumentType | "">("");
   const [lang, setLang] = useState<Language | "">("");
@@ -28,26 +28,10 @@ export function UploadPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const requested = useRef(false);
   const autoStarted = useRef(false);
-  const [apiHealthy, setApiHealthy] = useState<boolean | null>(null);
   const starting = requested.current &&
     ["importing", "extracting_text", "detecting_entities", "pseudonymizing"].includes(state.stage);
 
-  const [healthAttempt, setHealthAttempt] = useState(0);
   const shouldStartDemo = searchParams.get("demo") === "1" && !autoStarted.current;
-
-  useEffect(() => {
-    setApiHealthy(null);
-    if (state.mode !== "real" || shouldStartDemo) return;
-
-    const controller = new AbortController();
-    queueMicrotask(() => {
-      if (controller.signal.aborted) return;
-      void checkLocalApiHealth(controller.signal).then(ok => {
-        if (!controller.signal.aborted) setApiHealthy(ok);
-      });
-    });
-    return () => controller.abort();
-  }, [state.mode, shouldStartDemo, healthAttempt]);
 
   const switchMode = (mode: "mock" | "real") => {
     if (state.mode === mode) return;
@@ -94,7 +78,7 @@ export function UploadPage() {
   };
 
   const beginAnalysis = () => {
-    if (!file || !docType || !lang) return;
+    if (!file || !docType || !lang || !canStartLocal) return;
     requested.current = true;
     startLocalPipeline({ file, documentType: docType, language: lang });
   };
@@ -149,16 +133,6 @@ export function UploadPage() {
                   Local AI
                 </span>
                 <Badge tone="local">XLM-RoBERTa</Badge>
-                {state.mode === "real" && apiHealthy === true && (
-                  <span className="inline-flex items-center gap-1 text-[9px] font-mono text-emerald-700">
-                    <Wifi size={10} /> API connectée
-                  </span>
-                )}
-                {state.mode === "real" && apiHealthy === false && (
-                  <span className="inline-flex items-center gap-1 text-[9px] font-mono text-red-600">
-                    <WifiOff size={10} /> API hors ligne
-                  </span>
-                )}
               </div>
               <p className="text-xs text-[#66645F] leading-relaxed">
                 Traitement local avec votre modèle Python. PDF uniquement. Aucune donnée envoyée au cloud.
@@ -189,17 +163,7 @@ export function UploadPage() {
       {/* ── Local AI: file upload ────────────────────────────── */}
       {state.mode === "real" && (
         <div>
-          {apiHealthy === false && (
-            <div className="mb-6 p-4 border border-red-200 bg-red-50 rounded-sm">
-              <p className="text-sm text-red-800 font-medium mb-1">API locale indisponible</p>
-              <p className="text-xs text-red-700">
-                Lancez le serveur FastAPI avec : <code className="bg-red-100 px-1 py-0.5 rounded text-[11px]">uvicorn trustextract_local.api:app --host 127.0.0.1 --port 8000</code>
-              </p>
-              <button onClick={() => setHealthAttempt(attempt => attempt + 1)} className="mt-2 text-xs text-red-800 underline hover:no-underline">
-                Réessayer la connexion
-              </button>
-            </div>
-          )}
+          {!shouldStartDemo && <LocalCompanionPanel autoCheck />}
 
           <Separator label="Importer un document PDF" className="mb-10" />
 
@@ -272,7 +236,7 @@ export function UploadPage() {
             size="lg"
             onClick={beginAnalysis}
             loading={starting}
-            disabled={!file || !docType || !lang}
+            disabled={!file || !docType || !lang || !canStartLocal}
             className="w-full justify-center"
           >
             {t.newCase.beginAnalysis} <ChevronRight size={16} />

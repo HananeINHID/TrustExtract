@@ -10,6 +10,26 @@ from trustextract_local.models.ner_model import NerModel
 ner_model = NerModel()
 
 
+def _resolve_overlaps(findings: list[dict]) -> list[dict]:
+    """Prefer exact email/phone rules, then longer deterministic non-overlapping spans."""
+    prioritized = sorted(
+        findings,
+        key=lambda item: (
+            0 if item["label"] in {"EMAIL", "TELEPHONENUM"} else 1,
+            -(int(item["end"]) - int(item["start"])),
+            int(item["start"]),
+            str(item["label"]),
+        ),
+    )
+    selected: list[dict] = []
+    for finding in prioritized:
+        start, end = int(finding["start"]), int(finding["end"])
+        if any(start < int(existing["end"]) and end > int(existing["start"]) for existing in selected):
+            continue
+        selected.append(finding)
+    return sorted(selected, key=lambda item: (int(item["start"]), int(item["end"])))
+
+
 def detect_sensitive_spans(text: str) -> list[dict[str, str | int]]:
     """
     Combine NER, Regex et analyse contextuelle.
@@ -108,7 +128,4 @@ def detect_sensitive_spans(text: str) -> list[dict[str, str | int]]:
         unique_findings[key] = normalized
 
     # 6. Retourner les résultats dans l'ordre du texte
-    return sorted(
-        unique_findings.values(),
-        key=lambda item: int(item["start"]),
-    )
+    return _resolve_overlaps(list(unique_findings.values()))

@@ -52,10 +52,49 @@ available.
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID` | Public Web SDK configuration for TrustExtract-Web |
 | `VITE_FIREBASE_APP_CHECK_SITE_KEY` | Public Enterprise site key |
 | `VITE_FIREBASE_APP_CHECK_DEBUG` | Defaults to false. Enable only for development on a loopback origin. |
-| `VITE_LOCAL_API_BASE_URL` | Loopback Local AI Companion, default `http://127.0.0.1:8000`. The previous `VITE_API_BASE_URL` is accepted as a fallback. |
+| `VITE_LOCAL_API_BASE_URL` | Local AI Companion at `http://127.0.0.1:8000`. The previous `VITE_API_BASE_URL` is accepted as a fallback. Other destinations are rejected. |
 
 Use `npm.cmd run dev` on Windows and `npm run dev` on Linux. See the
 [repository setup](../README.md#setup) for the complete setup on both systems.
+
+## Pair the Local AI Companion
+
+Install Python and the approved CPU model package as described in the
+[Local AI installation guide](../local-ai/README.md). From the repository root,
+run `./scripts/setup_local_ai.ps1` and `./scripts/start_local_ai.ps1` on Windows,
+or `bash scripts/setup_local_ai.sh` and `bash scripts/start_local_ai.sh` on Linux.
+Keep the companion running on `127.0.0.1:8000` and free port 8000 if the academic
+backend is using it.
+
+1. Open the ignored `local-ai/.env` in a local editor and copy the value of
+   `LOCAL_API_TOKEN`. Keep the value private. Clear the clipboard after pasting.
+2. In **Settings → Local AI Companion** or on the Real Mode upload page, paste
+   the token into the masked input and click **Connect**. Allow access to the
+   loopback network in the browser permission prompt if one appears. If the
+   companion is unreachable, check the server, browser site permissions,
+   exact allowed origin, and browser compatibility.
+3. `/health` checks that the companion responds. `/ready` checks that the
+   model is loaded and the server has a pairing token configured. The browser
+   confirms pairing only after your first successful, deliberate PDF upload.
+   Firebase App Check separately attests Firebase requests. The pairing token
+   is sent only to the local PDF upload endpoint.
+4. **Disconnect** clears the in-memory token and current case. Reloading the
+   page or switching to Mock Mode also clears the token. To rotate it, stop
+   the companion, replace `LOCAL_API_TOKEN` in `local-ai/.env` with a new
+   randomly generated token, restart, and reconnect with the new value.
+
+For a readable **401**, enter the current token again. Some companion upload
+errors, including early **401** responses in the current backend, lack CORS
+headers. The browser reports an unreadable connection error in that case.
+Confirm the origin and permissions, then reconnect using the current token.
+For a **503**, confirm the setup completed, the model loaded, and the server
+pairing configuration is present, then retry the readiness check.
+
+The anonymized PDF download is available through the current case until the
+companion expires it (up to 30 minutes) or serves it once. The PDF reflects the
+companion's initial redactions. Privacy Lens edits apply to the extraction
+preview and reconstructed results. Reprocess the document if the PDF download
+has expired or already been used.
 
 ## Teammate integration handoff
 
@@ -72,7 +111,7 @@ Use `npm.cmd run dev` on Windows and `npm run dev` on Linux. See the
    type LocalDocumentProcessor = (
      input: { file: File; documentType: DocumentType; language: Language },
      signal: AbortSignal,
-   ) => Promise<{ originalText: string; spans: readonly SensitiveSpan[] }>;
+   ) => Promise<LocalDocumentResult>;
    ```
 
 2. **Detected spans and placeholders.** A `SensitiveSpan` has
@@ -86,8 +125,9 @@ Use `npm.cmd run dev` on Windows and `npm run dev` on Linux. See the
    It generates bracketed `[CATEGORY_N]` tokens, reuses tokens for equal values
    in the same category, and skips literal source-token collisions. It returns
    `{ entities, pseudonymizedText, mappingTable }`. The map points from token
-   to original text. The processor returns source text and spans only, so
-   the UI does not reconcile separately generated text or maps.
+   to original text. The processor returns source text, spans, and an optional
+   private PDF download reference. The browser builds its own mapping and
+   document ID and keeps the download reference out of V1 requests and exports.
 
 3. **Reviewed payload and App Check.** Keep the reducer in
    [src/contexts/PipelineContext.tsx](src/contexts/PipelineContext.tsx)

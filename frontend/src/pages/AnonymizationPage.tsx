@@ -1,6 +1,7 @@
+import { LocalPdfDownload } from "../components/LocalPdfDownload";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, ChevronRight, Download, Eye, EyeOff, Plus, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, Eye, EyeOff, Plus, X } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { useI18n } from "../i18n/index";
 import { hasApprovedPreview, usePipeline } from "../contexts/PipelineContext";
@@ -327,14 +328,7 @@ export function AnonymizationPage() {
                   Le document a été anonymisé localement par XLM-RoBERTa. Téléchargez le PDF anonymisé ci-dessous.
                 </p>
               </div>
-              <a
-                href={session.downloadUrl}
-                download="document_anonymise.pdf"
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-interface border border-[#842D42] text-[#842D42] bg-[#F5EEF0] hover:bg-[#EDD8DE] transition-colors rounded-sm"
-              >
-                <Download size={14} />
-                Télécharger le PDF anonymisé
-              </a>
+              <LocalPdfDownload />
             </div>
           </div>
         )}

@@ -69,74 +69,75 @@ class NerModel(BaseLocalModel):
 
         self._load_model()
 
-        # Tokenisation avec conservation des positions dans le texte original
-        inputs = self.tokenizer(
+        encoded = self.tokenizer(
             text,
             return_offsets_mapping=True,
             truncation=True,
             max_length=512,
+            stride=64,
+            return_overflowing_tokens=True,
+            padding=True,
             return_tensors="pt",
         )
-
-        offsets = inputs.pop("offset_mapping")[0].tolist()
-
-        with torch.no_grad():
-            outputs = self.model(**inputs)
-
-        predictions = outputs.logits[0].argmax(dim=-1).tolist()
-
+        offsets_by_window = encoded.pop("offset_mapping").tolist()
+        encoded.pop("overflow_to_sample_mapping", None)
         id2label = self.model.config.id2label
-
         findings = []
-        current_entity = None
 
-        for token_id, offset in zip(predictions, offsets):
-            start, end = offset
+        model_input_keys = {"input_ids", "attention_mask", "token_type_ids"}
+        for window_index, offsets in enumerate(offsets_by_window):
+            model_inputs = {
+                key: value[window_index:window_index + 1]
+                for key, value in encoded.items()
+                if key in model_input_keys
+            }
+            with torch.no_grad():
+                outputs = self.model(**model_inputs)
+            predictions = outputs.logits[0].argmax(dim=-1).tolist()
+            current_entity = None
+            for token_id, offset in zip(predictions, offsets):
+                start, end = offset
+                if start == end:
+                    continue
 
-            # Ignorer les tokens spéciaux
-            if start == end:
-                continue
+                label = id2label[token_id]
+                if label == "O":
+                    if current_entity is not None:
+                        findings.append(current_entity)
+                        current_entity = None
+                    continue
 
-            label = id2label[token_id]
+                if "-" in label:
+                    prefix, entity_type = label.split("-", 1)
+                else:
+                    prefix, entity_type = "B", label
 
-            if label == "O":
-                if current_entity is not None:
-                    findings.append(current_entity)
-                    current_entity = None
-                continue
+                if prefix == "B" or (
+                    current_entity is not None
+                    and current_entity["label"] != entity_type
+                ):
+                    if current_entity is not None:
+                        findings.append(current_entity)
+                    current_entity = {"label": entity_type, "start": start, "end": end}
+                elif prefix == "I" and current_entity is not None:
+                    current_entity["end"] = end
+                elif prefix == "I":
+                    current_entity = {"label": entity_type, "start": start, "end": end}
 
-            # Séparer le préfixe BIO du type d'information
-            if "-" in label:
-                prefix, entity_type = label.split("-", 1)
-            else:
-                prefix, entity_type = "B", label
+            if current_entity is not None:
+                findings.append(current_entity)
 
-            if prefix == "B" or (
-                current_entity is not None
-                and current_entity["label"] != entity_type
+        merged = []
+        for finding in sorted(findings, key=lambda item: (item["start"], item["end"])):
+            if (
+                merged
+                and merged[-1]["label"] == finding["label"]
+                and finding["start"] < merged[-1]["end"]
             ):
-                if current_entity is not None:
-                    findings.append(current_entity)
-
-                current_entity = {
-                    "label": entity_type,
-                    "start": start,
-                    "end": end,
-                }
-
-            elif prefix == "I" and current_entity is not None:
-                current_entity["end"] = end
-
-            elif prefix == "I":
-                # Gérer un I- isolé comme le début d'une entité
-                current_entity = {
-                    "label": entity_type,
-                    "start": start,
-                    "end": end,
-                }
-
-        if current_entity is not None:
-            findings.append(current_entity)
+                merged[-1]["end"] = max(merged[-1]["end"], finding["end"])
+            else:
+                merged.append(dict(finding))
+        findings = merged
 
         # Récupérer le texte exact de chaque entité
         for finding in findings:
