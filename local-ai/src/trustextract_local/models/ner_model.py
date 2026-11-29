@@ -76,6 +76,7 @@ class NerModel(BaseLocalModel):
             max_length=512,
             stride=64,
             return_overflowing_tokens=True,
+            padding=True,
             return_tensors="pt",
         )
         offsets_by_window = encoded.pop("offset_mapping").tolist()
