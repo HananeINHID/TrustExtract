@@ -356,12 +356,16 @@ async def anonymize_document(file: UploadFile = File(...)) -> dict[str, Any]:
 @app.get("/api/v1/download/{session_id}")
 def download_anonymized_pdf(session_id: str) -> FileResponse:
     _prune_sessions()
-    session = SESSIONS.get(session_id)
-    if not session or not session["pdf"].is_file():
+    # Consume the capability before streaming so overlapping requests cannot reuse it.
+    session = SESSIONS.pop(session_id, None)
+    if not session:
+        raise HTTPException(status_code=404, detail="Anonymized document not found or expired.")
+    if not session["pdf"].is_file():
+        shutil.rmtree(session["directory"], ignore_errors=True)
         raise HTTPException(status_code=404, detail="Anonymized document not found or expired.")
     return FileResponse(
         session["pdf"],
         media_type="application/pdf",
         filename="document_anonymise.pdf",
-        background=BackgroundTask(_delete_session, session_id),
+        background=BackgroundTask(shutil.rmtree, session["directory"], ignore_errors=True),
     )
