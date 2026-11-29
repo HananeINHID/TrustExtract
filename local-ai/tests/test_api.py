@@ -9,6 +9,7 @@ from trustextract_local.config import DEFAULT_ALLOWED_ORIGINS, configured_origin
 from trustextract_local.privacy.pii_detector import _resolve_overlaps, ner_model as detector_model
 
 HOSTED_ORIGIN = "https://trustextract.web.app"
+SECOND_HOSTED_ORIGIN = "https://trustextract.firebaseapp.com"
 TOKEN = "test-local-pairing-token-which-is-long-enough"
 
 
@@ -54,23 +55,26 @@ def test_french_and_english_contract_invoice_and_cv_pdf_contract(
         files={"file": ("synthetic.pdf", _pdf(synthetic_text), "application/pdf")},
     )
     assert response.status_code == 200, response.text
+    assert response.headers["access-control-allow-origin"] == HOSTED_ORIGIN
     body = response.json()
     assert synthetic_text.splitlines()[0] in body["originalText"]
     assert body["mappingTable"] == {"[EMAIL_1]": email}
     assert "[EMAIL_1]" in body["pseudonymizedText"]
 
 
-def test_hosted_origin_preflight_allows_only_required_pairing_header(client: TestClient) -> None:
+@pytest.mark.parametrize("origin", DEFAULT_ALLOWED_ORIGINS)
+def test_allowed_origin_preflight_allows_only_required_pairing_header(client: TestClient, origin: str) -> None:
     response = client.options(
         "/api/v1/anonymize",
         headers={
-            "Origin": HOSTED_ORIGIN,
+            "Origin": origin,
             "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "content-type,x-trustextract-local-token",
         },
     )
     assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == HOSTED_ORIGIN
+    assert response.headers["access-control-allow-origin"] == origin
+    assert "x-trustextract-local-token" in response.headers["access-control-allow-headers"]
     assert "access-control-allow-credentials" not in response.headers
     assert "*" not in response.headers.get("access-control-allow-methods", "")
 
@@ -101,15 +105,45 @@ def test_unauthorized_origin_is_rejected_before_upload_processing(client: TestCl
     )
     assert response.status_code == 403
     assert response.json()["detail"] == "This origin is not authorized."
+    assert "access-control-allow-origin" not in response.headers
 
 
-def test_upload_requires_pairing_token(client: TestClient) -> None:
+def test_unauthorized_origin_cannot_preflight_upload(client: TestClient) -> None:
+    response = client.options(
+        "/api/v1/anonymize",
+        headers={"Origin": "https://attacker.example", "Access-Control-Request-Method": "POST"},
+    )
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+
+
+@pytest.mark.parametrize("token", [None, "synthetic-invalid-token"], ids=["missing", "invalid"])
+@pytest.mark.parametrize("origin", [HOSTED_ORIGIN, SECOND_HOSTED_ORIGIN])
+def test_upload_requires_pairing_token(client: TestClient, token: str | None, origin: str) -> None:
+    headers = {"Origin": origin}
+    if token is not None:
+        headers["X-TrustExtract-Local-Token"] = token
     response = client.post(
         "/api/v1/anonymize",
-        headers={"Origin": HOSTED_ORIGIN},
+        headers=headers,
         files={"file": ("synthetic.pdf", _pdf(), "application/pdf")},
     )
     assert response.status_code == 401
+    assert response.headers["access-control-allow-origin"] == origin
+    assert response.json()["detail"] == "Pair this browser with the Local AI Companion first."
+
+
+@pytest.mark.parametrize("configured_token", ["", "too-short"], ids=["unset", "too-short"])
+def test_upload_reports_unconfigured_pairing(client: TestClient, monkeypatch: pytest.MonkeyPatch, configured_token: str) -> None:
+    monkeypatch.setenv("LOCAL_API_TOKEN", configured_token)
+    response = client.post(
+        "/api/v1/anonymize",
+        headers={"Origin": HOSTED_ORIGIN, "X-TrustExtract-Local-Token": TOKEN},
+        files={"file": ("synthetic.pdf", _pdf(), "application/pdf")},
+    )
+    assert response.status_code == 503
+    assert response.headers["access-control-allow-origin"] == HOSTED_ORIGIN
+    assert response.json()["detail"] == "Local pairing is not configured. Run the setup script."
 
 
 def test_unknown_download_without_origin_is_rejected(client: TestClient) -> None:
@@ -119,9 +153,10 @@ def test_unknown_download_without_origin_is_rejected(client: TestClient) -> None
 
 def test_health_and_readiness_distinguish_running_service_from_loaded_model(client: TestClient) -> None:
     assert client.get("/health").json()["status"] == "ok"
-    ready = client.get("/ready")
+    ready = client.get("/ready", headers={"Origin": SECOND_HOSTED_ORIGIN})
     assert ready.status_code == 503
     assert ready.json()["status"] == "not_ready"
+    assert ready.headers["access-control-allow-origin"] == SECOND_HOSTED_ORIGIN
 
 
 def test_oversized_pdf_is_rejected(client: TestClient) -> None:
@@ -131,6 +166,19 @@ def test_oversized_pdf_is_rejected(client: TestClient) -> None:
         files={"file": ("large.pdf", b"x" * (20 * 1024 * 1024 + 1), "application/pdf")},
     )
     assert response.status_code == 413
+    assert response.headers["access-control-allow-origin"] == HOSTED_ORIGIN
+
+
+@pytest.mark.parametrize(("content_length", "expected_status"), [
+    ("invalid", 400), (str(api.MAX_REQUEST_BYTES + 1), 413),
+])
+def test_early_upload_size_rejection_has_cors(client: TestClient, content_length: str, expected_status: int) -> None:
+    response = client.post(
+        "/api/v1/anonymize",
+        headers={"Origin": HOSTED_ORIGIN, "X-TrustExtract-Local-Token": TOKEN, "Content-Length": content_length},
+    )
+    assert response.status_code == expected_status
+    assert response.headers["access-control-allow-origin"] == HOSTED_ORIGIN
 
 
 def test_non_pdf_and_malformed_pdf_are_rejected_without_internal_errors(client: TestClient) -> None:
@@ -140,12 +188,14 @@ def test_non_pdf_and_malformed_pdf_are_rejected_without_internal_errors(client: 
         files={"file": ("document.txt", b"synthetic", "text/plain")},
     )
     assert wrong_type.status_code == 415
+    assert wrong_type.headers["access-control-allow-origin"] == HOSTED_ORIGIN
 
     malformed = client.post(
         "/api/v1/anonymize", headers=headers,
         files={"file": ("broken.pdf", b"%PDF-1.7\nnot a pdf", "application/pdf")},
     )
     assert malformed.status_code == 422
+    assert malformed.headers["access-control-allow-origin"] == HOSTED_ORIGIN
     assert malformed.json()["detail"] == "The uploaded PDF could not be parsed."
 
 
@@ -201,6 +251,13 @@ def test_scanned_only_pdf_is_rejected_and_temporary_files_are_removed(
 def test_host_header_is_restricted_to_loopback(client: TestClient) -> None:
     response = client.get("/health", headers={"Host": "attacker.example"})
     assert response.status_code == 400
+
+    preflight = client.options(
+        "/api/v1/anonymize",
+        headers={"Host": "attacker.example", "Origin": HOSTED_ORIGIN, "Access-Control-Request-Method": "POST"},
+    )
+    assert preflight.status_code == 400
+    assert "access-control-allow-origin" not in preflight.headers
 
 
 def test_utf16_offset_counts_non_bmp_characters_as_two_code_units() -> None:
