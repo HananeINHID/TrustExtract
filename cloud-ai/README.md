@@ -6,7 +6,7 @@ This module does **not** train or host an open-source LLM.
 
 ## Run locally
 
-From the cloud-ai directory, install requirements into a Python virtual
+From the `cloud-ai` directory, install `requirements.txt` into a Python virtual
 environment and configure GEMINI_API_KEY and GEMINI_MODEL in the ignored
 .env file. Keep both values server-side. Start the academic backend on the
 loopback interface:
@@ -21,6 +21,9 @@ On Linux, from the cloud-ai directory:
 ```bash
 APP_ENV=development .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log
 ```
+
+The Local AI Companion also uses port 8000 by default. Run the academic API
+on a different port if both services are needed.
 
 GET /health remains available without Gemini. The V1 extraction request
 and response contracts are unchanged. The legacy extraction route remains
@@ -48,10 +51,9 @@ semantics and the placeholder vocabulary.
 
 ## Deployment boundary
 
-The planned hosted web path uses Firebase AI Logic, so it does not need
-to publish the academic FastAPI server. The current frontend Real Mode
-still points at FastAPI and therefore remains a local testing path until
-the Firebase adapter is wired in.
+The hosted frontend uses Firebase AI Logic through the Firebase Web SDK.
+This standalone FastAPI service is used for academic evaluation and local
+API development. See the [hosted architecture](../docs/ARCHITECTURE.md).
 
 The Gemini HTTP routes (model listing, V1 extraction and legacy extraction)
 are disabled for production and unrecognized APP_ENV values. The Docker
