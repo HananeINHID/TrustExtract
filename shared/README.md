@@ -1,10 +1,10 @@
 # Shared contracts
 
-JSON schemas and constants used by `local-ai/`, `cloud-ai/`, and `frontend/`.
+The [approved V1 interface contract](interface_contract_v1.md) defines the exact cloud extraction request, response, and placeholder behavior. Use the [synthetic examples](examples/) to see the wire format.
 
-- `schemas/document.schema.json` — local-only document metadata.
-- `schemas/pseudonymized_document.schema.json` — payload allowed to leave the device after user approval.
-- `schemas/extraction_result.schema.json` — remote extraction response.
-- `constants/entity_types.json` — placeholder prefixes for the academic NER pipeline.
+- [Document schema](schemas/document.schema.json) describes local document metadata.
+- [Pseudonymized request schema](schemas/pseudonymized_document.schema.json) describes the approved cloud payload.
+- [Extraction result schema](schemas/extraction_result.schema.json) describes the remote response.
+- [Entity types](constants/entity_types.json) lists placeholder categories.
 
-The correspondence table (original value ↔ placeholder) is **not** part of these contracts and must never be serialized into a network request.
+The browser-to-companion API is a separate loopback interface. The reconstruction mapping stays within the device boundary and is excluded from cloud requests.
