@@ -45,15 +45,6 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="TrustExtract Local API", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=load_settings().allowed_origins,
-    allow_credentials=False,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", PAIRING_HEADER],
-    max_age=600,
-)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOOPBACK_HOSTS)
 
 
 class UploadLimitMiddleware:
@@ -241,6 +232,19 @@ async def local_security_checks(request: Request, call_next):
     except HTTPException as exc:
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
     return await call_next(request)
+
+
+# Middleware added last runs first. Validate Host before CORS can answer a
+# preflight, then let CORS wrap security and upload-limit responses.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=load_settings().allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", PAIRING_HEADER],
+    max_age=600,
+)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOOPBACK_HOSTS)
 
 
 def _utf16_offset(text: str, codepoint_offset: int) -> int:
