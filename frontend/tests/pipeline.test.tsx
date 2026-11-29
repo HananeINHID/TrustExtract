@@ -8,6 +8,7 @@ import { I18nProvider } from "../src/i18n";
 import { UnsupportedLocalFileError, type LocalDocumentProcessor } from "../src/services/localDocuments";
 import { reconstructValues } from "../src/services/api";
 import { generateInCloud } from "../src/ai/cloudInference";
+import { fetchLocalPdf, localApiProcessor } from "../src/services/localApiAdapter";
 import type { V1ExtractionRequest } from "../src/types/contracts";
 
 const firebase = vi.hoisted(() => ({
@@ -75,7 +76,7 @@ function deferredResponse<T>() {
 }
 
 beforeEach(() => {
-  localStorage.clear();
+  window.localStorage.clear();
   payloads.length = 0;
   respond = successful;
   vi.resetAllMocks();
@@ -92,8 +93,9 @@ beforeEach(() => {
   });
   fetchMock.mockImplementation(async (input, options) => {
     if (String(input).endsWith("/health") && options?.redirect === "error") {
-      return Response.json({ status: "ok" });
+      return healthy();
     }
+    if (String(input).endsWith("/ready") && options?.redirect === "error") return ready();
     throw new Error("Unexpected offline test request");
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -165,7 +167,7 @@ describe("mocked integration using React routes, Local AI, and the Firebase SDK"
           }),
         }),
       );
-      expect(fetchMock.mock.calls.every(([url, options]) => String(url).endsWith("/health") && options?.redirect === "error")).toBe(true);
+      expect(fetchMock.mock.calls.every(([url, options]) => /\/(health|ready)$/.test(String(url)) && options?.redirect === "error")).toBe(true);
       expect(payloads[0]).toEqual({
         schema_version: "1.0", document_id: expect.any(String), document_type: "cv",
         language: "en", anonymized_text: "[GIVENNAME_1] [SURNAME_1] submitted a [TITLE_1] document.",
@@ -321,7 +323,7 @@ describe("mocked integration using React routes, Local AI, and the Firebase SDK"
         file: new File(["synthetic"], "fixture.pdf"),
         language: "en",
         documentType: "cv",
-      }, signal)).rejects.toThrow("loopback");
+      }, signal, testToken)).rejects.toThrow("loopback");
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllEnvs();
@@ -421,4 +423,215 @@ describe("structured Firebase extraction with mocked SDK operations", () => {
       await expect(generateInCloud(payload, false)).rejects.toThrow(String(message));
     },
   );
+});
+const testToken = "synthetic-pairing-token-for-offline-tests";
+const capability = "966760d9-204d-465a-b06a-f44104d94eca";
+const downloadPath = "/api/v1/download/" + capability;
+const healthy = () => Response.json({ status: "ok", service: "TrustExtract Local API" });
+const ready = () => Response.json({
+  status: "ready", model_loaded: true, model_artifacts_present: true, pairing_configured: true,
+});
+const notReady = () => Response.json({
+  status: "not_ready", model_loaded: false, model_artifacts_present: true, pairing_configured: true,
+}, { status: 503 });
+const mockLocalResponse = () => Response.json({
+  originalText, sessionId: capability, downloadUrl: downloadPath,
+  entities: spans.map(span => ({ category: span.category, startOffset: span.startOffset, endOffset: span.endOffset })),
+});
+const tokenInput = () => screen.getByLabelText("Local pairing token") as HTMLInputElement;
+function pair() {
+  expect(tokenInput().type).toBe("password");
+  fireEvent.change(tokenInput(), { target: { value: testToken } });
+  fireEvent.click(button(/^Connect$/));
+}
+function openRealUpload() {
+  mount(localApiProcessor, "/upload");
+  fireEvent.click(button(/Local AI.*XLM-RoBERTa/i));
+}
+const localCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/anonymize"));
+
+describe("Local AI Companion pairing and downloads", () => {
+  it("keeps the token in memory across navigation and clears it on disconnect, switching mode, and remount", async () => {
+    const view = mount(localApiProcessor, "/settings");
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(button(/Switch to Real Mode/));
+    pair();
+    expect(await screen.findByText(/Token entered/)).toBeTruthy();
+    await screen.findByText(/Model and server pairing configuration ready/);
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+    expect(fetchMock.mock.calls.every(([, options]) => !new Headers(options?.headers).has("X-TrustExtract-Local-Token"))).toBe(true);
+    expect(screen.queryByDisplayValue(testToken)).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "New Case" }));
+    expect(await screen.findByText(/Token entered/)).toBeTruthy();
+    fireEvent.click(button(/^Disconnect$/));
+    expect(tokenInput().value).toBe("");
+    expect(screen.getByText("Disconnected")).toBeTruthy();
+    pair();
+    fireEvent.click(button(/Mock Mode/));
+    fireEvent.click(button(/Local AI.*XLM-RoBERTa/i));
+    expect(tokenInput().value).toBe("");
+    pair();
+    view.unmount();
+    openRealUpload();
+    expect(tokenInput().value).toBe("");
+  });
+
+  it("blocks unpaired upload even when the process and model are ready", async () => {
+    openRealUpload();
+    await screen.findByText(/Model and server pairing configuration ready/);
+    selectFile("synthetic.pdf", "application/pdf");
+    const begin = button(/Begin Analysis/i) as HTMLButtonElement;
+    expect(begin.disabled).toBe(true);
+    fireEvent.click(begin);
+    expect(localCalls()).toHaveLength(0);
+  });
+
+  it("blocks upload on readiness 503 and lets the user retry", async () => {
+    fetchMock.mockImplementation(async url => String(url).endsWith("/health") ? healthy() : notReady());
+    openRealUpload();
+    pair();
+    selectFile("synthetic.pdf", "application/pdf");
+    expect(await screen.findByText(/Model not ready/)).toBeTruthy();
+    expect((button(/Begin Analysis/i) as HTMLButtonElement).disabled).toBe(true);
+    fetchMock.mockImplementation(async url => String(url).endsWith("/health") ? healthy() : ready());
+    fireEvent.click(button("Retry connection"));
+    await screen.findByText(/Model and server pairing configuration ready/);
+    expect((button(/Begin Analysis/i) as HTMLButtonElement).disabled).toBe(false);
+    expect(localCalls()).toHaveLength(0);
+  });
+
+  it("describes multiple causes when the process cannot be reached", async () => {
+    fetchMock.mockRejectedValue(new TypeError("private network error details"));
+    openRealUpload();
+    expect(await screen.findByText("Companion unavailable")).toBeTruthy();
+    expect(screen.getByText(/check the allowed origin, network and browser compatibility/i)).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores stale readiness responses when a newer probe runs", async () => {
+    const stale = deferredResponse<Response>();
+    let checks = 0;
+    fetchMock.mockImplementation(async url => {
+      if (String(url).endsWith("/health")) return healthy();
+      return ++checks === 1 ? stale.promise : notReady();
+    });
+    openRealUpload();
+    await waitFor(() => expect(checks).toBe(1));
+    pair();
+    await screen.findByText(/Model not ready/);
+    await act(async () => stale.resolve(ready()));
+    expect(screen.getByText(/Model not ready/)).toBeTruthy();
+    expect(screen.queryByText(/Model and server pairing configuration ready/)).toBeNull();
+  });
+
+  it.each([401, 503, 0])("handles rejected upload status %i without exposing response details", async status => {
+    fetchMock.mockImplementation(async url => {
+      if (String(url).endsWith("/health")) return healthy();
+      if (String(url).endsWith("/ready")) return ready();
+      if (!status) throw new TypeError(testToken);
+      return new Response(testToken, { status });
+    });
+    openRealUpload();
+    pair();
+    await screen.findByText(/Model and server pairing configuration ready/);
+    selectFile("synthetic.pdf", "application/pdf");
+    fireEvent.click(button(/Begin Analysis/i));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(status === 401 ? "token was rejected" :
+      status === 503 ? "is not ready" : "response could not be read");
+    expect(alert.textContent).not.toContain(testToken);
+    expect((button(/Begin Analysis/i) as HTMLButtonElement).disabled).toBe(true);
+    expect(firebase.generate).not.toHaveBeenCalled();
+    if (status !== 503) expect(tokenInput().value).toBe("");
+  });
+
+  it("rejects an unpaired upload and requires redirect rejection for a paired upload", async () => {
+    const signal = new AbortController().signal;
+    const input = { file: new File(["%PDF-synthetic"], "fixture.pdf"), language: "en", documentType: "cv" } as const;
+    await expect(localApiProcessor(input, signal)).rejects.toMatchObject({ code: "pairing-required" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockRejectedValue(new TypeError("Redirect refused"));
+    await expect(localApiProcessor(input, signal, testToken)).rejects.toMatchObject({ code: "connection" });
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("http://127.0.0.1:8000/api/v1/anonymize",
+      expect.objectContaining({ redirect: "error", headers: { "X-TrustExtract-Local-Token": testToken } }));
+  });
+
+  it("rejects forged download references and redirects, and handles expired capabilities", async () => {
+    const signal = new AbortController().signal;
+    for (const path of ["https://example.invalid" + downloadPath, "//127.0.0.1:8000" + downloadPath, downloadPath + "?secret=x"]) {
+      await expect(fetchLocalPdf(path, signal)).rejects.toMatchObject({ code: "response" });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockRejectedValueOnce(new TypeError("Redirect refused")).mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await expect(fetchLocalPdf(downloadPath, signal)).rejects.toMatchObject({ code: "connection" });
+    await expect(fetchLocalPdf(downloadPath, signal)).rejects.toMatchObject({ code: "expired" });
+    expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:8000" + downloadPath,
+      expect.objectContaining({ redirect: "error", referrerPolicy: "no-referrer", credentials: "omit" }));
+  });
+
+  it("runs the paired hybrid workflow, isolates secrets, and consumes the local PDF once", async () => {
+    const blobs: Blob[] = [];
+    const revoke = vi.fn();
+    vi.stubGlobal("URL", class extends URL {
+      static createObjectURL(blob: Blob) { blobs.push(blob); return "blob:offline-test"; }
+      static revokeObjectURL = revoke;
+    });
+    const anchor = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    try {
+      fetchMock.mockImplementation(async url => {
+        if (String(url).endsWith("/health")) return healthy();
+        if (String(url).endsWith("/ready")) return ready();
+        if (String(url).endsWith("/anonymize")) return mockLocalResponse();
+        if (String(url).endsWith(downloadPath)) return new Response("%PDF-synthetic", { headers: { "Content-Type": "application/pdf" } });
+        throw new Error("Unexpected offline request");
+      });
+      openRealUpload();
+      pair();
+      await screen.findByText(/Authentication will be checked/);
+      await screen.findByText(/Model and server pairing configuration ready/);
+      selectFile("synthetic.pdf", "application/pdf");
+      fireEvent.click(button(/Begin Analysis/i));
+      await review();
+      expect(localCalls()).toHaveLength(1);
+      expect(localCalls()[0][1]).toMatchObject({ redirect: "error", headers: { "X-TrustExtract-Local-Token": testToken } });
+      expect(firebase.generate).not.toHaveBeenCalled();
+      expect(document.querySelector('[href*="/api/v1/download/"]')).toBeNull();
+      fireEvent.click(button("Download anonymized PDF"));
+      await screen.findByText("Anonymized PDF downloaded.");
+      approve();
+      fireEvent.click(submit());
+      await screen.findByRole("button", { name: "Export pseudonymized JSON" });
+      expect(payloads).toEqual([{ schema_version: "1.0", document_type: "cv", language: "en",
+        document_id: expect.any(String), anonymized_text: "[GIVENNAME_1] [SURNAME_1] submitted a synthetic document." }]);
+      expect(JSON.stringify(firebase.generate.mock.calls)).not.toContain(testToken);
+      expect(JSON.stringify(payloads)).not.toContain(capability);
+      expect((button("Download anonymized PDF") as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(button("Download anonymized PDF"));
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith(downloadPath))).toHaveLength(1);
+      expect(fetchMock.mock.calls.filter(([, options]) => new Headers(options?.headers).has("X-TrustExtract-Local-Token"))).toHaveLength(1);
+      fireEvent.click(button("Export pseudonymized JSON"));
+      fireEvent.click(button(/Export reconstructed JSON/i));
+      const exports = await Promise.all(blobs.slice(1).map(blob => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsText(blob);
+      })));
+      expect(exports).toHaveLength(2);
+      expect(exports[0]).not.toContain("Ada Vale");
+      expect(exports[1]).toContain("Ada Vale");
+      for (const value of exports) {
+        expect(value).not.toContain(testToken);
+        expect(value).not.toContain(capability);
+      }
+      await waitFor(() => expect(revoke).toHaveBeenCalledTimes(3), { timeout: 2000 });
+      fireEvent.click(screen.getByRole("link", { name: "Settings" }));
+      expect(screen.getByText(/Authenticated by a successful PDF upload/)).toBeTruthy();
+    } finally {
+      anchor.mockRestore();
+      confirm.mockRestore();
+    }
+  });
 });
