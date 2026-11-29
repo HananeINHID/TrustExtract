@@ -1,182 +1,138 @@
-/**
- * Local AI API Adapter
- *
- * Connects the React frontend to the FastAPI local anonymization backend.
- * Implements the LocalDocumentProcessor interface expected by PipelineContext.
- *
- * The adapter:
- * - Sends PDFs to POST /api/v1/anonymize via multipart/form-data.
- * - Converts the FastAPI response into the { originalText, spans } format
- *   that PipelineContext.localProcessor expects.
- * - Stores the session metadata (downloadUrl, sessionId, mappingTable) so it
- *   can be attached to the DocumentSession after processing.
- * - Rejects non-PDF files before any network request.
- *
- * No original document content is ever sent to Firebase or any cloud service.
- */
-
-import type { LocalDocumentInput, LocalDocumentProcessor } from "./localDocuments";
-import { UnsupportedLocalFileError } from "./localDocuments";
-import type { SensitiveSpan } from "../privacy/reviewSpans";
+import { LocalCompanionError, UnsupportedLocalFileError, type LocalDocumentInput, type LocalDocumentResult } from "./localDocuments";
 import type { PseudonymCategory } from "../types/contracts";
 
-const LOCAL_API_BASE = import.meta.env.VITE_LOCAL_API_BASE_URL
-  ?? import.meta.env.VITE_API_BASE_URL
-  ?? "http://127.0.0.1:8000";
+export const LOCAL_COMPANION_ORIGIN = "http://127.0.0.1:8000";
+const configuredBase = import.meta.env.VITE_LOCAL_API_BASE_URL ?? import.meta.env.VITE_API_BASE_URL
+  ?? LOCAL_COMPANION_ORIGIN;
+const anonymizePath = "/api/v1/anonymize";
+const downloadPath = /^\/api\/v1\/download\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const localFetchOptions: RequestInit & { targetAddressSpace: "loopback" } = {
+  targetAddressSpace: "loopback",
+  credentials: "omit",
+  redirect: "error",
+  referrerPolicy: "no-referrer",
+  cache: "no-store",
+};
 
-function localApiUrl(path: string): string {
-  const base = new URL(LOCAL_API_BASE);
-  if (
-    !["http:", "https:"].includes(base.protocol) ||
-    !["localhost", "127.0.0.1", "[::1]"].includes(base.hostname) ||
-    base.username || base.password
-  ) {
-    throw new Error("Local AI requires a loopback API URL.");
+function companionUrl(path: string) {
+  if (configuredBase !== LOCAL_COMPANION_ORIGIN && configuredBase !== LOCAL_COMPANION_ORIGIN + "/") {
+    throw new LocalCompanionError("address", "Local AI requires the loopback API URL http://127.0.0.1:8000.");
   }
-  return `${base.origin}${base.pathname.replace(/\/$/, "")}${path}`;
+  return LOCAL_COMPANION_ORIGIN + path;
 }
 
-// ─── FastAPI response shape ────────────────────────────────────────────
-
-interface FastApiEntity {
-  category: string;
-  originalValue: string;
-  pseudonym: string;
-  startOffset: number;
-  endOffset: number;
+function downloadUrl(path: string) {
+  if (path.match(downloadPath)?.[0] !== path) {
+    throw new LocalCompanionError("response", "The Local AI Companion supplied an invalid PDF download reference.");
+  }
+  return companionUrl(path);
 }
-
-interface FastApiAnonymizeResponse {
-  sessionId: string;
-  originalText: string;
-  pseudonymizedText: string;
-  entities: FastApiEntity[];
-  mappingTable: Record<string, string>;
-  downloadUrl: string;
-}
-
-// ─── Shared session metadata ───────────────────────────────────────────
-// After the localProcessor resolves, PipelineContext builds a DocumentSession.
-// We store the extra metadata from the FastAPI response here so it can be
-// attached to the session by PipelineContext (via getLastLocalResult).
-
-export interface LocalApiResult {
-  sessionId: string;
-  downloadUrl: string;
-  mappingTable: Record<string, string>;
-  pseudonymizedText: string;
-}
-
-let _lastResult: LocalApiResult | null = null;
-
-/** Retrieve and clear the metadata from the most recent local API call. */
-export function getLastLocalResult(): LocalApiResult | null {
-  const result = _lastResult;
-  _lastResult = null;
-  return result;
-}
-
-// ─── Health check ──────────────────────────────────────────────────────
 
 export async function checkLocalApiHealth(signal?: AbortSignal): Promise<boolean> {
   try {
     const timeout = AbortSignal.timeout(3000);
-    const res = await fetch(localApiUrl("/health"), {
-      redirect: "error",
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    const response = await fetch(companionUrl("/health"), {
+      ...localFetchOptions, signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    if (!res.ok) return false;
-    const body = await res.json();
-    return body?.status === "ok";
+    if (!response.ok) return false;
+    const body = await response.json();
+    return body?.status === "ok" && body?.service === "TrustExtract Local API";
   } catch {
     return false;
   }
 }
 
-// ─── Processor implementation ──────────────────────────────────────────
+export type CompanionReadiness = "unavailable" | "not-ready" | "pairing-not-configured" | "ready" | "connection-error";
 
-function mapCategory(raw: string): PseudonymCategory {
-  // The Python model may return categories that the frontend contract accepts.
-  // Pass them through; unknown categories fall back to a safe default grouping
-  // but we let them through as-is since PseudonymCategory includes all NER +
-  // RULE categories plus URL.
-  return raw as PseudonymCategory;
+export async function checkLocalReadiness(signal: AbortSignal): Promise<CompanionReadiness> {
+  if (!await checkLocalApiHealth(signal)) return "unavailable";
+  signal.throwIfAborted();
+  try {
+    const response = await fetch(companionUrl("/ready"), {
+      ...localFetchOptions, signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
+    });
+    const body = await response.json();
+    if (response.status === 503 && body?.status === "not_ready") {
+      return body.pairing_configured === false ? "pairing-not-configured" : "not-ready";
+    }
+    return response.status === 200 && body?.status === "ready" && body.model_loaded === true &&
+      body.model_artifacts_present === true && body.pairing_configured === true ? "ready" : "connection-error";
+  } catch {
+    return "connection-error";
+  }
 }
 
-export const localApiProcessor: LocalDocumentProcessor = async (
+export function validLocalPairingToken(token: string) {
+  return token.match(/^[!-~]{32,}$/)?.[0] === token;
+}
+
+export async function localApiProcessor(
   input: LocalDocumentInput,
   signal: AbortSignal,
-): Promise<{ originalText: string; spans: readonly SensitiveSpan[] }> => {
-  // ── 1. Reject non-PDF files ──────────────────────────────────────────
-  const fileName = input.file.name.toLowerCase();
-  if (!fileName.endsWith(".pdf")) {
-    throw new UnsupportedLocalFileError(
-      "Le traitement local prend actuellement en charge uniquement les fichiers PDF. " +
-      "Local processing currently supports PDF files only."
-    );
+  token?: string,
+): Promise<LocalDocumentResult> {
+  if (!input.file.name.toLowerCase().endsWith(".pdf")) {
+    throw new UnsupportedLocalFileError("Local processing currently supports PDF files only.");
   }
+  const url = companionUrl(anonymizePath);
+  if (!token || !validLocalPairingToken(token)) {
+    throw new LocalCompanionError("pairing-required", "Enter the Local AI pairing token before uploading.");
+  }
+  signal.throwIfAborted();
+  const body = new FormData();
+  body.append("file", input.file);
 
-  const anonymizeUrl = localApiUrl("/api/v1/anonymize");
-
-  // ── 2. Build multipart/form-data ─────────────────────────────────────
-  const formData = new FormData();
-  formData.append("file", input.file);
-
-  // ── 3. Send to FastAPI ───────────────────────────────────────────────
-  let res: Response;
+  let response: Response;
   try {
-    res = await fetch(anonymizeUrl, {
-      method: "POST",
-      redirect: "error",
-      body: formData,
-      signal,
+    response = await fetch(url, {
+      ...localFetchOptions, method: "POST", headers: { "X-TrustExtract-Local-Token": token }, body, signal,
     });
-  } catch (err) {
-    if (signal.aborted) throw err;
-    throw new Error(
-      "Impossible de joindre l'API locale. Vérifiez que le serveur FastAPI est démarré sur " +
-      `${LOCAL_API_BASE}. / Could not reach the local API. Make sure the FastAPI server is running.`
-    );
+  } catch {
+    signal.throwIfAborted();
+    throw new LocalCompanionError("connection", "The companion response could not be read. Check the server, browser loopback access, and CORS. Confirm the pairing token and reconnect.");
   }
+  signal.throwIfAborted();
+  if (response.status === 401) throw new LocalCompanionError("invalid-token", "The Local AI pairing token was rejected. Re-enter the current token.");
+  if (response.status === 503) throw new LocalCompanionError("not-ready", "The Local AI Companion is not ready. Check model loading and pairing configuration, then retry readiness.");
+  if (!response.ok) throw new LocalCompanionError("response", "The companion could not process the PDF. Check the file and companion setup.");
 
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(
-      `L'API locale a retourné une erreur (HTTP ${res.status}). ${detail}`
-    );
+  const result: {
+    originalText?: unknown;
+    sessionId?: unknown;
+    downloadUrl?: unknown;
+    entities?: { category: string; startOffset: number; endOffset: number }[];
+  } | null = await response.json().catch(() => null);
+  signal.throwIfAborted();
+  if (typeof result?.originalText !== "string" || !result.originalText.trim() ||
+      !Array.isArray(result.entities) || typeof result.sessionId !== "string" ||
+      result.downloadUrl !== "/api/v1/download/" + result.sessionId) {
+    throw new LocalCompanionError("response", "The Local AI Companion returned an incomplete response.");
   }
-
-  // ── 4. Parse response ────────────────────────────────────────────────
-  const body: FastApiAnonymizeResponse = await res.json();
-
-  if (!body.originalText || !body.entities || !body.sessionId) {
-    throw new Error("La réponse de l'API locale est incomplète.");
-  }
-
-  // ── 5. Convert entities to SensitiveSpan[] ───────────────────────────
-  // PipelineContext.localProcessor must return spans with
-  // { id, category, startOffset, endOffset, source }.
-  // renderPseudonyms() will then recompute pseudonyms and the mapping table.
-  const spans: SensitiveSpan[] = body.entities.map((entity, index) => ({
-    id: `local-${body.sessionId}-${index}`,
-    category: mapCategory(entity.category),
-    startOffset: entity.startOffset,
-    endOffset: entity.endOffset,
-    source: "ner" as const,
-  }));
-
-  // ── 6. Store result metadata for PipelineContext ─────────────────────
-  // Build the absolute download URL from the relative path returned by FastAPI.
-  const absoluteDownloadUrl = body.downloadUrl.startsWith("http")
-    ? body.downloadUrl
-    : `${LOCAL_API_BASE}${body.downloadUrl}`;
-
-  _lastResult = {
-    sessionId: body.sessionId,
-    downloadUrl: absoluteDownloadUrl,
-    mappingTable: body.mappingTable,
-    pseudonymizedText: body.pseudonymizedText,
+  downloadUrl(result.downloadUrl);
+  return {
+    originalText: result.originalText,
+    spans: result.entities.map((entity, index) => ({
+      id: "local-span-" + index, category: entity.category as PseudonymCategory,
+      startOffset: entity.startOffset, endOffset: entity.endOffset, source: "ner",
+    })),
+    downloadUrl: result.downloadUrl,
   };
+}
 
-  return { originalText: body.originalText, spans };
-};
+export async function fetchLocalPdf(path: string, signal: AbortSignal): Promise<Blob> {
+  const url = downloadUrl(path);
+  let response: Response;
+  try {
+    response = await fetch(url, { ...localFetchOptions, signal });
+  } catch {
+    signal.throwIfAborted();
+    throw new LocalCompanionError("connection", "The PDF download could not be read. Check the companion and browser loopback access.");
+  }
+  if (response.status === 404 || response.status === 410) {
+    throw new LocalCompanionError("expired", "This PDF download expired or was already used. Process the PDF again to create a new download.");
+  }
+  if (!response.ok || response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/pdf") {
+    throw new LocalCompanionError("response", "The companion did not return an anonymized PDF.");
+  }
+  return response.blob();
+}
