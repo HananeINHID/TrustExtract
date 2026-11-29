@@ -1,3 +1,4 @@
+import { LocalPdfDownload } from "../components/LocalPdfDownload";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download, FileText, RotateCcw, AlertTriangle } from "lucide-react";
@@ -260,14 +261,7 @@ export function ResultsPage() {
         {/* Action bar */}
         <div className="flex flex-wrap items-center gap-3 mb-2 pb-6 border-b border-[#E2DDD4]">
           {session.downloadUrl && session.processingMode === "local" && (
-            <a
-              href={session.downloadUrl}
-              download="document_anonymise.pdf"
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-interface border border-[#842D42] text-white bg-[#842D42] hover:bg-[#6E2537] transition-colors rounded-sm"
-            >
-              <Download size={14} />
-              Télécharger le PDF anonymisé
-            </a>
+            <LocalPdfDownload />
           )}
           <Button variant="secondary" onClick={() => handleExport("pseudonymized")}>
             <Download size={14} /> Export pseudonymized JSON
