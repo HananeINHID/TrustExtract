@@ -20,12 +20,14 @@ export function assertCloudAllowed(payload: V1ExtractionRequest, containsRawConf
       "Raw confidential content cannot be sent to cloud inference. Process it on-device only.",
     );
   }
-  for (const k of Object.keys(payload)) {
-    if (!ALLOWED_EGRESS_KEYS.has(k)) {
-      throw new EgressBlockedError(`Privacy guard: forbidden key "${k}" in cloud payload.`);
-    }
+  const keys = Object.keys(payload);
+  if (keys.length !== ALLOWED_EGRESS_KEYS.size || keys.some(key => !ALLOWED_EGRESS_KEYS.has(key)) ||
+      payload.schema_version !== "1.0" || typeof payload.document_id !== "string" || !payload.document_id.trim() ||
+      !["employment_contract", "invoice", "cv"].includes(payload.document_type) ||
+      !["fr", "en"].includes(payload.language)) {
+    throw new EgressBlockedError("Incomplete or invalid V1 extraction payload.");
   }
-  if (!payload.anonymized_text.trim()) {
+  if (typeof payload.anonymized_text !== "string" || !payload.anonymized_text.trim()) {
     throw new EgressBlockedError("Empty payload cannot be sent to the cloud.");
   }
 }

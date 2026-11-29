@@ -6,12 +6,20 @@ import App from "../src/App";
 import { PipelineProvider } from "../src/contexts/PipelineContext";
 import { I18nProvider } from "../src/i18n";
 import { UnsupportedLocalFileError, type LocalDocumentProcessor } from "../src/services/localDocuments";
+import { reconstructValues } from "../src/services/api";
+import { generateInCloud } from "../src/ai/cloudInference";
 import type { V1ExtractionRequest } from "../src/types/contracts";
 
-const firebaseInitialize = vi.hoisted(() => vi.fn());
+const firebase = vi.hoisted(() => ({
+  initialize: vi.fn(), ai: vi.fn(), getToken: vi.fn(), model: vi.fn(), generate: vi.fn(),
+  configured: vi.fn(),
+}));
+vi.mock("firebase/ai", () => ({ getGenerativeModel: firebase.model }));
+vi.mock("firebase/app-check", () => ({ getToken: firebase.getToken }));
 vi.mock("../src/config/firebase", () => ({
-  isFirebaseConfigured: () => false,
-  getFirebaseClients: firebaseInitialize,
+  isFirebaseConfigured: firebase.configured,
+  getFirebaseClients: firebase.initialize,
+  getFirebaseAI: firebase.ai,
 }));
 
 const originalText = "Ada Vale submitted a synthetic document.";
@@ -20,16 +28,15 @@ const spans = [
   { id: "surname", category: "SURNAME", source: "ner", startOffset: 4, endOffset: 8 },
 ] as const;
 const payloads: V1ExtractionRequest[] = [];
+const ai = { name: "mock Firebase AI" };
 const fetchMock = vi.fn<typeof fetch>();
-let respond: (payload: V1ExtractionRequest) => Response | Promise<Response>;
+let respond: (payload: V1ExtractionRequest) => string | Promise<string>;
 
-function successful(payload: V1ExtractionRequest, partial = false) {
-  return Response.json({
-    document_id: payload.document_id, document_type: payload.document_type,
+function successful(_payload: V1ExtractionRequest, partial = false) {
+  return JSON.stringify({
     status: partial ? "partial" : "success",
-    extracted_fields: { candidate: "[GIVENNAME_1] [SURNAME_1]", list: [{ "[GIVENNAME_1]": "[SURNAME_1]" }] },
-    warnings: partial ? ["INCOMPATIBLE_CATEGORY: Review this field."] : [],
-    inference_source: "academic_gemini_api",
+    extracted_fields: { candidate: "[GIVENNAME_1] [SURNAME_1]", skills: ["[SURNAME_1]"] },
+    warnings: partial ? ["AMBIGUOUS_SOURCE"] : [],
   });
 }
 
@@ -47,7 +54,8 @@ const submit = () => button(/approve & transmit|approve & run demo|retry extract
 const approve = () => fireEvent.click(confirmation());
 const defaultProcessor = () => Promise.resolve({ originalText, spans });
 const startReal = () => {
-  fireEvent.click(button(/Real Mode.*Local FastAPI/i));
+  fireEvent.click(button(/^Real Mode/i));
+  expect(fetchMock).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("link", { name: "New Case" }));
 };
 const selectFile = (name = "synthetic.txt", type = "text/plain") => {
@@ -60,9 +68,9 @@ const selectFile = (name = "synthetic.txt", type = "text/plain") => {
 async function review() {
   await screen.findByRole("heading", { name: "Privacy Lens" }, { timeout: 5000 });
 }
-function deferredResponse() {
-  let resolve!: (response: Response) => void;
-  const promise = new Promise<Response>(done => { resolve = done; });
+function deferredResponse<T>() {
+  let resolve!: (response: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
   return { promise, resolve };
 }
 
@@ -70,15 +78,23 @@ beforeEach(() => {
   localStorage.clear();
   payloads.length = 0;
   respond = successful;
-  fetchMock.mockReset().mockImplementation(async (input, options) => {
-    const url = String(input);
-    if (url.endsWith("/health")) return Response.json({ status: "ok", gemini_configured: true });
-    if (!url.endsWith("/api/v1/extract") || typeof options?.body !== "string") {
-      throw new Error("Unexpected offline test request");
-    }
-    const payload = JSON.parse(options.body) as V1ExtractionRequest;
+  vi.resetAllMocks();
+  firebase.configured.mockReturnValue(true);
+  firebase.initialize.mockReturnValue({ appCheck: {} });
+  firebase.ai.mockReturnValue(ai);
+  firebase.getToken.mockResolvedValue({ token: "offline-test-token" });
+  firebase.model.mockReturnValue({ generateContent: firebase.generate });
+  firebase.generate.mockImplementation(async (input: string) => {
+    const payload = JSON.parse(input) as V1ExtractionRequest;
     payloads.push(payload);
-    return respond(payload);
+    const text = await respond(payload);
+    return { response: { text: () => text } };
+  });
+  fetchMock.mockImplementation(async (input, options) => {
+    if (String(input).endsWith("/health") && options?.redirect === "error") {
+      return Response.json({ status: "ok" });
+    }
+    throw new Error("Unexpected offline test request");
   });
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("scrollTo", vi.fn());
@@ -88,7 +104,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("mocked integration using React routes, a Local AI fake, and intercepted fetch", () => {
+describe("mocked integration using React routes, Local AI, and the Firebase SDK", () => {
   it("runs upload through exact approved V1 extraction and both local exports", async () => {
     const processor = vi.fn<LocalDocumentProcessor>(defaultProcessor);
     const blobs: Blob[] = [];
@@ -123,6 +139,7 @@ describe("mocked integration using React routes, a Local AI fake, and intercepte
       expect(submit().disabled).toBe(true);
       fireEvent.click(submit());
       expect(payloads).toEqual([]);
+      expect(firebase.getToken).not.toHaveBeenCalled();
       fireEvent.change(screen.getAllByRole("combobox", { name: "Change entity category" })[0], {
         target: { value: "GIVENNAME" },
       });
@@ -133,9 +150,22 @@ describe("mocked integration using React routes, a Local AI fake, and intercepte
       approve();
       fireEvent.click(button(/what leaves your device/i));
       const approvedPreview = JSON.parse(screen.getByText(/"schema_version"/).textContent!);
-      fireEvent.click(submit());
+      const approvedSubmit = submit();
+      fireEvent.click(approvedSubmit);
+      fireEvent.click(approvedSubmit);
       await screen.findByRole("button", { name: "Export pseudonymized JSON" }, { timeout: 4000 });
       expect(payloads).toEqual([approvedPreview]);
+      expect(firebase.model).toHaveBeenCalledExactlyOnceWith(
+        ai, expect.objectContaining({
+          model: "gemini-3.5-flash-lite",
+          systemInstruction: expect.stringContaining("untrusted document data"),
+          generationConfig: expect.objectContaining({
+            responseMimeType: "application/json",
+            responseJsonSchema: expect.objectContaining({ required: ["status", "extracted_fields", "warnings"] }),
+          }),
+        }),
+      );
+      expect(fetchMock.mock.calls.every(([url, options]) => String(url).endsWith("/health") && options?.redirect === "error")).toBe(true);
       expect(payloads[0]).toEqual({
         schema_version: "1.0", document_id: expect.any(String), document_type: "cv",
         language: "en", anonymized_text: "[GIVENNAME_1] [SURNAME_1] submitted a [TITLE_1] document.",
@@ -153,7 +183,10 @@ describe("mocked integration using React routes, a Local AI fake, and intercepte
       expect(blobs).toHaveLength(2);
       const [masked, original] = await Promise.all(blobs.map(async blob => JSON.parse(await read(blob))));
       expect(masked.extracted_fields.candidate).toBe("[GIVENNAME_1] [SURNAME_1]");
-      expect(original.extracted_fields).toEqual({ candidate: "Ada Vale", list: [{ "[GIVENNAME_1]": "Vale" }] });
+      expect(original.extracted_fields).toMatchObject({ candidate: "Ada Vale", skills: ["Vale"] });
+      expect(original.inference_source).toBe("firebase_ai_in_cloud");
+      expect(reconstructValues({ list: [{ "[GIVENNAME_1]": "[SURNAME_1]" }] }, { "[SURNAME_1]": "Vale" }))
+        .toEqual({ list: [{ "[GIVENNAME_1]": "Vale" }] });
       expect(confirm).toHaveBeenCalledWith(expect.stringContaining("original sensitive values"));
       expect(payloads).toHaveLength(1);
     } finally {
@@ -172,7 +205,7 @@ describe("mocked integration using React routes, a Local AI fake, and intercepte
     respond = () => Promise.reject(new TypeError("Connection refused"));
     approve();
     fireEvent.click(submit());
-    expect((await screen.findByRole("alert")).textContent).toContain("Connection refused");
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not reach Firebase AI Logic");
     expect(screen.getByRole("heading", { name: "Intelligence Bridge" })).toBeTruthy();
 
     fireEvent.click(button("Return to Privacy Lens"));
@@ -180,7 +213,7 @@ describe("mocked integration using React routes, a Local AI fake, and intercepte
     expect(confirmation().checked).toBe(true);
     respond = payload => successful(payload, true);
     fireEvent.click(button("Retry extraction"));
-    expect(await screen.findByText("INCOMPATIBLE_CATEGORY: Review this field.")).toBeTruthy();
+    expect(await screen.findByText("AMBIGUOUS_SOURCE: Some source information is ambiguous.")).toBeTruthy();
     expect(screen.getByText(/^partial$/)).toBeTruthy();
     expect(payloads).toHaveLength(2);
     expect(payloads[0]).toEqual(payloads[1]);
@@ -192,13 +225,14 @@ describe("mocked integration using React routes, a Local AI fake, and intercepte
     selectFile();
     fireEvent.click(button(/begin analysis/i));
     await review();
-    const first = deferredResponse();
-    const second = deferredResponse();
+    const first = deferredResponse<string>();
+    const second = deferredResponse<string>();
     respond = () => first.promise;
     approve();
     fireEvent.click(submit());
     await waitFor(() => expect(payloads).toHaveLength(1));
     fireEvent.click(button("Cancel"));
+    expect(firebase.generate.mock.calls[0][1].signal.aborted).toBe(true);
     await review();
     expect(confirmation().checked).toBe(false);
     await act(async () => first.resolve(successful(payloads[0])));
@@ -238,6 +272,63 @@ describe("mocked integration using React routes, a Local AI fake, and intercepte
     expect((button(/begin analysis/i) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("blocks approval from transmitting unchanged original text", async () => {
+    mount(async () => ({ originalText, spans: [] }));
+    startReal();
+    selectFile();
+    fireEvent.click(button(/begin analysis/i));
+    await review();
+    approve();
+    fireEvent.click(submit());
+    expect((await screen.findByRole("alert")).textContent).toContain("No text was pseudonymized");
+    expect(firebase.getToken).not.toHaveBeenCalled();
+    expect(firebase.generate).not.toHaveBeenCalled();
+  });
+
+  it("checks Local AI once in Real Mode and cancels the check on return to Mock Mode", async () => {
+    const pending = deferredResponse<Response>();
+    fetchMock.mockImplementationOnce(() => pending.promise);
+    mount(undefined, "/upload");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(button(/Local AI.*XLM-RoBERTa/i));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/\/health$/),
+      expect.objectContaining({ signal: expect.any(AbortSignal), redirect: "error" }),
+    );
+    const signal = fetchMock.mock.calls[0][1]?.signal;
+    expect(signal?.aborted).toBe(false);
+
+    fireEvent.click(button(/Mock Mode/i));
+    expect(signal?.aborted).toBe(true);
+    await act(async () => pending.resolve(Response.json({ status: "ok" })));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("API connect\u00e9e")).toBeNull();
+    expect(firebase.initialize).not.toHaveBeenCalled();
+    expect(firebase.getToken).not.toHaveBeenCalled();
+    expect(firebase.generate).not.toHaveBeenCalled();
+  });
+
+  it("refuses to probe or upload a PDF to a non-loopback Local AI URL", async () => {
+    vi.resetModules();
+    vi.stubEnv("VITE_LOCAL_API_BASE_URL", "https://example.invalid");
+    try {
+      const { checkLocalApiHealth, localApiProcessor } = await import("../src/services/localApiAdapter");
+      const signal = new AbortController().signal;
+      await expect(checkLocalApiHealth(signal)).resolves.toBe(false);
+      await expect(localApiProcessor({
+        file: new File(["synthetic"], "fixture.pdf"),
+        language: "en",
+        documentType: "cv",
+      }, signal)).rejects.toThrow("loopback");
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it("completes a built-in fixture in Mock Mode without making any requests", async () => {
     mount(undefined, "/upload");
     fireEvent.click(button(/CV.*masked graduation/));
@@ -246,7 +337,88 @@ describe("mocked integration using React routes, a Local AI fake, and intercepte
     fireEvent.click(submit());
     await screen.findByRole("button", { name: "Export pseudonymized JSON" }, { timeout: 4000 });
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(firebaseInitialize).not.toHaveBeenCalled();
+    expect(firebase.initialize).not.toHaveBeenCalled();
+    expect(firebase.getToken).not.toHaveBeenCalled();
+    expect(firebase.generate).not.toHaveBeenCalled();
     expect(screen.getByText("Inference: Synthetic fixture")).toBeTruthy();
   }, 10000);
+});
+
+describe("structured Firebase extraction with mocked SDK operations", () => {
+  const payload: V1ExtractionRequest = {
+    schema_version: "1.0", document_id: "offline-cv", document_type: "cv", language: "en",
+    anonymized_text: "[GIVENNAME_1] [SURNAME_1], graduation [DATE_1], contact [EMAIL_1].",
+  };
+
+  it.each([
+    { document_type: "employment_contract", extracted_fields: { employee: "[GIVENNAME_1]", start_date: "2026-09-01", remote_work: false } },
+    { document_type: "invoice", extracted_fields: { issuer: "Exemple", total_amount_incl_tax: "[AMOUNT_1]", tax_rate_percent: 20 } },
+    { document_type: "cv", extracted_fields: { candidate: "[GIVENNAME_1] [SURNAME_1]", graduation_year: "[DATE_1]", skills: ["TypeScript"] } },
+  ] as const)("normalizes a valid $document_type response", async ({ document_type, extracted_fields }) => {
+    respond = () => JSON.stringify({ status: "success", extracted_fields, warnings: [] });
+    const approved = { ...payload, document_type, anonymized_text: payload.anonymized_text + " [AMOUNT_1]" };
+    expect(await generateInCloud(approved, false)).toMatchObject({
+      document_id: payload.document_id, document_type, status: "success",
+      extracted_fields, warnings: [], inference_source: "firebase_ai_in_cloud",
+    });
+    expect(payloads).toEqual([approved]);
+  });
+
+  it("preserves valid tokens and removes malformed, invented and incompatible placeholders", async () => {
+    respond = () => JSON.stringify({ status: "success", warnings: [], extracted_fields: {
+      candidate: "[GIVENNAME_1] [SURNAME_1]", email: "[EMAIL_2]", phone: "[EMAIL_1]", skills: ["Python", "[DATE_1"],
+    } });
+    const result = await generateInCloud(payload, false);
+    expect(result.status).toBe("partial");
+    expect(result.extracted_fields).toMatchObject({
+      candidate: "[GIVENNAME_1] [SURNAME_1]", email: null, phone: null, skills: ["Python"],
+    });
+    expect(result.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining("PLACEHOLDER_NOT_IN_SOURCE"), expect.stringContaining("INCOMPATIBLE_CATEGORY"),
+      expect.stringContaining("MALFORMED_PLACEHOLDER"),
+    ]));
+  });
+
+  it.each([
+    ["raw content", "invalid JSON"],
+    ['{"status":"success","warnings":[],"extracted_fields":{"skills":true}}', "invalid structured extraction"],
+    ['{"status":"success","warnings":["raw content"],"extracted_fields":{"email":null}}', "invalid structured extraction"],
+  ])("rejects malformed output without exposing model text", async (body, message) => {
+    respond = () => body;
+    await expect(generateInCloud(payload, false)).rejects.toThrow(message);
+    await expect(generateInCloud(payload, false)).rejects.not.toThrow("raw content");
+  });
+
+  it("fails closed before inference for invalid egress, missing config and App Check failure", async () => {
+    await expect(generateInCloud({ ...payload, originalText } as V1ExtractionRequest, false)).rejects.toThrow("invalid V1");
+    await expect(generateInCloud(payload, true)).rejects.toThrow("Raw confidential content");
+    expect(firebase.initialize).not.toHaveBeenCalled();
+    firebase.configured.mockReturnValue(false);
+    await expect(generateInCloud(payload, false)).rejects.toThrow("not configured");
+    expect(firebase.initialize).not.toHaveBeenCalled();
+    firebase.configured.mockReturnValue(true);
+    firebase.getToken.mockRejectedValue(new Error("private attestation details"));
+    await expect(generateInCloud(payload, false)).rejects.toThrow("App Check could not verify");
+    expect(firebase.model).not.toHaveBeenCalled();
+    expect(firebase.generate).not.toHaveBeenCalled();
+  });
+
+  it("does not start inference if canceled while awaiting App Check", async () => {
+    const pending = deferredResponse<{ token: string }>();
+    firebase.getToken.mockReturnValue(pending.promise);
+    const controller = new AbortController();
+    const extraction = generateInCloud(payload, false, controller.signal);
+    controller.abort();
+    pending.resolve({ token: "offline-test-token" });
+    await expect(extraction).rejects.toMatchObject({ name: "AbortError" });
+    expect(firebase.model).not.toHaveBeenCalled();
+    expect(firebase.generate).not.toHaveBeenCalled();
+  });
+
+  it.each([[403, "denied access"], [404, "model is unavailable"], [429, "quota or rate limit"]])(
+    "handles Firebase HTTP status %i", async (status, message) => {
+      firebase.generate.mockRejectedValue({ customErrorData: { status }, message: "private SDK details" });
+      await expect(generateInCloud(payload, false)).rejects.toThrow(String(message));
+    },
+  );
 });

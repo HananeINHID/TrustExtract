@@ -354,7 +354,7 @@ export function AnonymizationPage() {
                 <span className="font-mono text-[9px] tracking-widest text-[#C3C9AA] uppercase">
                   Outgoing cloud payload — 5 fields only
                 </span>
-                <span className="font-mono text-[8px] text-[#66645F]">POST /api/v1/extract</span>
+                <span className="font-mono text-[8px] text-[#66645F]">{state.mode === "mock" ? "Local demo" : "Firebase AI Logic"}</span>
               </div>
               <div className="p-4 bg-[#FFFEF8]">
                 <p className="font-mono text-[9px] text-[#66645F] mb-3">{t.privacyLens.payloadNote}</p>
@@ -400,7 +400,7 @@ export function AnonymizationPage() {
                 <span className="font-interface text-xs text-[#20201E] leading-relaxed">
                   {state.mode === "mock" ? "I have reviewed this synthetic example and approve running the local demo." : (
                     <>I have reviewed the pseudonymized version and explicitly approve transmitting these{" "}
-                      <strong className="font-medium">5 protected V1 payload fields</strong> to Cloud AI.</>
+                      <strong className="font-medium">5 protected V1 payload fields</strong> to Firebase AI Logic.</>
                   )}
                 </span>
               </label>
@@ -413,7 +413,7 @@ export function AnonymizationPage() {
                 <div className="font-mono text-[9px] text-[#66645F] space-y-1">
                   <p>· {entityCount} entities will be pseudonymized</p>
                   <p>· Payload: 5 fields. The original document and mapping stay local.</p>
-                  <p>{state.mode === "mock" ? "Synthetic response (no network request)" : "Gemini via POST /api/v1/extract"}</p>
+                  <p>{state.mode === "mock" ? "Synthetic response (no network request)" : "Gemini via Firebase AI Logic"}</p>
                 </div>
               </div>
             </div>

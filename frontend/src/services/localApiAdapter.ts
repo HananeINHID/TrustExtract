@@ -24,6 +24,18 @@ const LOCAL_API_BASE = import.meta.env.VITE_LOCAL_API_BASE_URL
   ?? import.meta.env.VITE_API_BASE_URL
   ?? "http://127.0.0.1:8000";
 
+function localApiUrl(path: string): string {
+  const base = new URL(LOCAL_API_BASE);
+  if (
+    !["http:", "https:"].includes(base.protocol) ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(base.hostname) ||
+    base.username || base.password
+  ) {
+    throw new Error("Local AI requires a loopback API URL.");
+  }
+  return `${base.origin}${base.pathname.replace(/\/$/, "")}${path}`;
+}
+
 // ─── FastAPI response shape ────────────────────────────────────────────
 
 interface FastApiEntity {
@@ -66,9 +78,13 @@ export function getLastLocalResult(): LocalApiResult | null {
 
 // ─── Health check ──────────────────────────────────────────────────────
 
-export async function checkLocalApiHealth(): Promise<boolean> {
+export async function checkLocalApiHealth(signal?: AbortSignal): Promise<boolean> {
   try {
-    const res = await fetch(`${LOCAL_API_BASE}/health`, { signal: AbortSignal.timeout(3000) });
+    const timeout = AbortSignal.timeout(3000);
+    const res = await fetch(localApiUrl("/health"), {
+      redirect: "error",
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
     if (!res.ok) return false;
     const body = await res.json();
     return body?.status === "ok";
@@ -100,6 +116,8 @@ export const localApiProcessor: LocalDocumentProcessor = async (
     );
   }
 
+  const anonymizeUrl = localApiUrl("/api/v1/anonymize");
+
   // ── 2. Build multipart/form-data ─────────────────────────────────────
   const formData = new FormData();
   formData.append("file", input.file);
@@ -107,8 +125,9 @@ export const localApiProcessor: LocalDocumentProcessor = async (
   // ── 3. Send to FastAPI ───────────────────────────────────────────────
   let res: Response;
   try {
-    res = await fetch(`${LOCAL_API_BASE}/api/v1/anonymize`, {
+    res = await fetch(anonymizeUrl, {
       method: "POST",
+      redirect: "error",
       body: formData,
       signal,
     });

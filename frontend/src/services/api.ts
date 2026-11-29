@@ -1,43 +1,6 @@
 import type { V1ExtractionRequest, ExtractionResponse, DocumentType, Language, DetectedEntity, DocumentSession, JsonValue, PipelineStage } from "../types/contracts";
-import { ALLOWED_EGRESS_KEYS } from "../types/contracts";
 import { renderPseudonyms, V1_TOKEN } from "../privacy/reviewSpans";
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000";
-
-// ─── Egress Guard ──────────────────────────────────────────────────────
-export class EgressBlockedError extends Error {
-  constructor(msg: string) { super(msg); this.name = "EgressBlockedError"; }
-}
-
-/** Validates the outgoing payload has EXACTLY the 5 V1 fields — no originals ever. */
-export function validateEgressPayload(payload: V1ExtractionRequest): void {
-  const keys = Object.keys(payload);
-  if (keys.length !== ALLOWED_EGRESS_KEYS.size ||
-      payload.schema_version !== "1.0" || !payload.document_id.trim() ||
-      !["employment_contract", "invoice", "cv"].includes(payload.document_type)) {
-    throw new EgressBlockedError("Incomplete or invalid V1 extraction payload.");
-  }
-  for (const k of keys) {
-    if (!ALLOWED_EGRESS_KEYS.has(k)) {
-      throw new EgressBlockedError(`Privacy guard: forbidden key "${k}" in cloud payload.`);
-    }
-  }
-  if (!payload.anonymized_text.trim()) {
-    throw new EgressBlockedError("Empty anonymized_text — nothing to send.");
-  }
-  if (payload.language !== "fr" && payload.language !== "en") {
-    throw new EgressBlockedError(`Unsupported language: ${payload.language}. Only fr and en are accepted.`);
-  }
-}
-
-// ─── Health check ──────────────────────────────────────────────────────
-export async function fetchHealth(): Promise<{ status: string; gemini_configured: boolean }> {
-  const res = await fetch(`${BASE_URL}/health`);
-  if (!res.ok) throw new Error(`Health check failed (${res.status})`);
-  return res.json() as Promise<{ status: string; gemini_configured: boolean }>;
-}
-
-// ─── V1 Cloud extraction ───────────────────────────────────────────────
 export function buildExtractionPayload(session: DocumentSession): V1ExtractionRequest {
   return {
     schema_version: "1.0",
@@ -48,31 +11,6 @@ export function buildExtractionPayload(session: DocumentSession): V1ExtractionRe
   };
 }
 
-export async function extractDocument(
-  approvedPayload: V1ExtractionRequest,
-  signal: AbortSignal,
-): Promise<ExtractionResponse> {
-  validateEgressPayload(approvedPayload);
-  const res = await fetch(`${BASE_URL}/api/v1/extract`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(approvedPayload),
-    signal,
-  });
-  if (!res.ok) throw new Error(`Extraction failed (HTTP ${res.status}). Please retry.`);
-  const body = await res.json().catch(() => null) as ExtractionResponse | null;
-  if (!body || body.document_id !== approvedPayload.document_id ||
-      body.document_type !== approvedPayload.document_type ||
-      (body.status !== "success" && body.status !== "partial") ||
-      !body.extracted_fields || typeof body.extracted_fields !== "object" ||
-      Array.isArray(body.extracted_fields) || !Array.isArray(body.warnings) ||
-      body.warnings.some(warning => typeof warning !== "string")) {
-    throw new Error("Cloud AI returned an invalid extraction response. Please retry.");
-  }
-  return body;
-}
-
-// ─── Mock pipeline ────────────────────────────────────────────────────
 const MOCK_DELAY = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 function makeMockSession(
