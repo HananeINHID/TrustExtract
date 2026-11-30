@@ -98,7 +98,7 @@ Open the [hosted application](https://trustextract.web.app), choose **Mock Mode*
 4. Select **Real Mode**. In **Settings → Local AI Companion** or on the upload screen, paste the private `LOCAL_API_TOKEN` from your ignored `local-ai/.env` and choose **Connect**. Grant the browser loopback permission if prompted.
 5. Start with a selectable-text PDF containing fictitious values. Choose the document type and language, start analysis, review the Privacy Lens and exact payload, and approve only when you are satisfied with what will leave the device. The first successful upload confirms pairing.
 
-Windows is the verified companion platform. The Linux scripts are supplied, with execution unverified for this release. The approved artifact has no public download link, and redistribution rights are unresolved. The [companion guide](local-ai/README.md) covers setup and troubleshooting.
+Windows is the verified companion platform. The Linux scripts are supplied, with execution unverified for this release. The [local model bundle is available in this Drive folder](https://drive.google.com/drive/folders/1muKeVCuqwE5xRDbljBRMjVMVl0STVVPD?usp=sharing); use it in accordance with the applicable access and redistribution terms. The [companion guide](local-ai/README.md) covers setup and troubleshooting.
 
 ### Develop and deploy the frontend
 
@@ -180,8 +180,8 @@ TrustExtract uses a local XLM-RoBERTa companion and cloud Gemini through Firebas
 
 ## Contributors and licensing
 
-- **Hanane Inhid** (GitHub `HananeINHID`) worked on Local AI and privacy, including NER and the companion.
-- **Karima** (Git history `karimaboutskaouin`, branch `karimak__`) worked on Cloud AI extraction and evaluation.
+- **Hanane Inhid** (GitHub `HananeINHID`) worked on Cloud AI extraction and evaluation.
+- **Karima** (Git history `karimaboutskaouin`, branch `karimak__`) worked on Local AI and privacy, including NER and the companion.
 - The team shared frontend integration and deployment.
 
 The repository software is under the [Apache License 2.0](LICENSE). The separately distributed fine-tuned model has unresolved redistribution terms.
